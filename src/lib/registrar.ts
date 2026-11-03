@@ -62,7 +62,7 @@ async function notificar(p: PiezaE, eventoId: number) {
   const etapas = ETAPAS[p.tipo];
   const et = etapas.find((e) => e.k === ev.etapa)!;
   const sig = ev.estadoNuevo === "LISTO" && !ev.red ? etapas[etapas.indexOf(et) + 1] : undefined;
-  const app = process.env.APP_URL ?? "";
+  const app = process.env.APP_URL || (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "");
   let n = 0;
   for (const s of socios) {
     if (s.avisoModo === "PAUSA") continue;
@@ -83,3 +83,4 @@ async function notificar(p: PiezaE, eventoId: number) {
   }
   return n;
 }
+
