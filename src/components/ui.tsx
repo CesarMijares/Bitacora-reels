@@ -1,0 +1,48 @@
+import type { Estado } from "@prisma/client";
+import { ESTADO_N, ETAPAS, REDES, redN } from "@/lib/etapas";
+import { fmt, publicadas, redesDe, type EventoU, type PiezaE } from "@/lib/estado";
+
+export const cls = (s: Estado) => "s-" + ESTADO_N[s].replace(/ /g, "-");
+
+export function Pill({ s, texto }: { s: Estado; texto?: string }) {
+  return <span className={`pill ${cls(s)}`}><span className="dot" />{texto ?? ESTADO_N[s]}</span>;
+}
+
+export function RedesChips({ p }: { p: PiezaE }) {
+  const P = publicadas(p);
+  return (
+    <span className="chips">
+      {redesDe(p).map((k) => {
+        const r = REDES.find((x) => x.k === k)!;
+        return (
+          <span key={k} className={`chip${P[k] ? " on" : ""}`} title={`${r.n}${P[k] ? " · publicado" : " · sin publicar"}`} aria-label={`${r.n}, ${P[k] ? "publicado" : "sin publicar"}`}>
+            {r.c}
+          </span>
+        );
+      })}
+    </span>
+  );
+}
+
+export function Timeline({ p, eventos, tz }: { p: PiezaE; eventos: EventoU[]; tz: string }) {
+  if (!eventos.length) return <ul className="timeline"><li className="empty" style={{ display: "block" }}>Todavía no hay movimientos.</li></ul>;
+  return (
+    <ul className="timeline">
+      {eventos.map((ev) => {
+        const et = ETAPAS[p.tipo].find((x) => x.k === ev.etapa);
+        return (
+          <li key={ev.id} className={cls(ev.estadoNuevo)}>
+            <div className="when">{fmt(ev.createdAt, tz)}</div>
+            <div className="rail"><i /></div>
+            <div>
+              <div className="ev-head">{ev.red ? `Publicado en ${redN(ev.red)}` : `${et?.n ?? ev.etapa}: ${ESTADO_N[ev.estadoAnterior]} → ${ESTADO_N[ev.estadoNuevo]}`}</div>
+              <div className="ev-meta">{ev.usuario.name}{ev.origen === "API" ? " · por API" : ""}</div>
+              {ev.nota && <div className="ev-note">{ev.nota}</div>}
+              {ev.enlace && <a className="ev-link" href={ev.enlace} target="_blank" rel="noopener noreferrer">{ev.enlace.replace("https://", "")}</a>}
+            </div>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}

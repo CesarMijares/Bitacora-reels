@@ -1,0 +1,49 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { db } from "@/lib/db";
+import { ESTADO_N, ETAPAS, TIPO_N, esVideo, redN } from "@/lib/etapas";
+import { actual, atrasado, estadoEtapa, fdia, fmt, publicadas, quien, redesDe } from "@/lib/estado";
+import { socioActual } from "@/lib/sesion";
+import { Pill, RedesChips, Timeline, cls } from "@/components/ui";
+
+export const dynamic = "force-dynamic";
+
+export default async function Ficha({ params }: { params: Promise<{ id: string }> }) {
+  const u = await socioActual();
+  const { id } = await params;
+  const p = await db.pieza.findUnique({ where: { id: Number(id) }, include: { eventos: { include: { usuario: true }, orderBy: { createdAt: "asc" } } } });
+  if (!p) notFound();
+  const users = await db.user.findMany();
+  const cur = actual(p), late = atrasado(p), P = publicadas(p);
+  const medida = esVideo(p.tipo) ? `${p.duracionSeg} s` : p.tipo === "CARRUSEL" ? `${p.laminas} láminas` : "1 imagen";
+  return (
+    <section className="grid2">
+      <div className="panel" style={{ minWidth: 0 }}>
+        <h1>{p.titulo}</h1>
+        <div className="stages">
+          {ETAPAS[p.tipo].map((et) => { const s = estadoEtapa(p, et.k).s; return <span key={et.k} className={`pill ${cls(s)}`}><span className="dot" />{et.n}</span>; })}
+        </div>
+        <h2>Bitácora</h2>
+        <Timeline p={p} eventos={[...p.eventos].reverse()} tz={u.zonaHoraria} />
+      </div>
+      <div className="panel" style={{ minWidth: 0 }}>
+        <h2>Datos de la pieza</h2>
+        <dl className="kv">
+          <dt>Publica</dt><dd className={late ? "late" : ""}>{fdia(p.fechaPublicacion)} {p.fechaPublicacion.getUTCFullYear()}{late ? " · atrasada" : ""}</dd>
+          <dt>Tipo</dt><dd>{TIPO_N[p.tipo]}</dd>
+          <dt>Redes</dt><dd><RedesChips p={p} /></dd>
+          <dt>Formato</dt><dd>{p.formato} · {medida}</dd>
+          {p.serie && <><dt>Serie</dt><dd>{p.serie} · parte {p.parte}</dd></>}
+          <dt>Etapa actual</dt><dd>{cur ? `${cur.et.n} · ${ESTADO_N[cur.s]}` : "Publicada"}</dd>
+          <dt>Responsable</dt><dd>{quien(p, users)}</dd>
+          <dt>Carpeta</dt><dd>{p.carpetaDrive ? <a className="ev-link" href={p.carpetaDrive} target="_blank" rel="noopener noreferrer">Abrir en Drive</a> : "Sin carpeta aún"}</dd>
+        </dl>
+        <h2 style={{ margin: "22px 0 4px" }}>Publicación por red</h2>
+        {redesDe(p).map((k) => { const ev = P[k]; return (
+          <div className="redrow" key={k}><b>{redN(k)}</b>{ev ? <Pill s="LISTO" texto="Publicado" /> : <Pill s="PENDIENTE" />}
+            <span className="ev-meta">{ev ? <>{fmt(ev.createdAt, u.zonaHoraria)} · {ev.usuario.name} · <a className="ev-link" href={ev.enlace ?? "#"} target="_blank" rel="noopener noreferrer">ver publicación</a></> : "Sin publicar"}</span></div>); })}
+        <p style={{ margin: "18px 0 0" }}><Link className="btn ghost" href={`/registrar?pieza=${p.id}`}>Registrar avance de esta pieza</Link></p>
+      </div>
+    </section>
+  );
+}

@@ -1,0 +1,118 @@
+# Bitácora Reels 3D
+
+Trazabilidad de la producción de piezas (videos 3D, videos ATOM, imágenes y carruseles): quién hizo qué, cuándo y con qué evidencia, con avisos por WhatsApp a los socios.
+
+Stack: Next.js 15 (App Router) · TypeScript · Prisma 6 · MySQL · NextAuth v5 (Google) · Vercel.
+
+## Qué hace el MVP
+
+| Pantalla | Para qué |
+| --- | --- |
+| Tablero (`/`) | Todas las piezas con sus etapas, la etapa actual, el responsable, las redes (en verde las ya publicadas) y los atrasos. Filtros por tipo, red y estado. |
+| Nueva pieza (`/nueva`) | Agrega un video 3D, video ATOM, imagen o carrusel, con sus redes, fecha, formato y serie. Avisa si el título se parece a otra pieza. |
+| Registrar avance (`/registrar`) | Cambia el estado de una etapa. Pide enlace de Drive para «Listo», nota para «Rechazado» y no deja saltarse etapas. La publicación se registra red por red, con el enlace de cada una. |
+| Mis pendientes (`/pendientes`) | Lo que le toca a cada socio. Las tareas de edición las ven Oswaldo y Leonard hasta que uno la marca «En curso». Los guiones por aprobar los ven los tres. |
+| Ficha (`/pieza/[id]`) | Bitácora completa de la pieza y estado de la publicación en cada red. |
+| Avisos WhatsApp (`/avisos`) | Preferencias de cada socio (todos los cambios, solo lo que le toca, pausado) y el historial de mensajes. |
+| Métricas (`/metricas`) | Horas por etapa, registros por persona, publicaciones por red y piezas por tipo, calculadas desde la bitácora. |
+
+Reglas de la bitácora:
+
+- La tabla `Evento` solo admite altas. La migración crea dos triggers de MySQL que rechazan cualquier UPDATE o DELETE. Corregir un error es registrar otro evento.
+- La fecha y hora las pone MySQL y el autor sale de la sesión de Google (o del token del bot).
+- Los tres socios tienen el mismo acceso. El usuario «Claude» (rol BOT) solo puede registrar guion, video, texto y diseño por API.
+
+Etapas por tipo (en `src/lib/etapas.ts`):
+
+| Tipo | Etapas |
+| --- | --- |
+| Video 3D | Guion (Claude) → Video sin voz (Claude) → Voz (editores) → Edición (editores) → Publicación (cualquier socio) |
+| Video ATOM | Video ATOM (dueño de la licencia) → Revisión (editores) → Publicación |
+| Imagen | Texto (Claude) → Diseño (Claude) → Revisión (editores) → Publicación |
+| Carrusel | Guion de láminas (Claude) → Diseño de láminas (Claude) → Revisión (editores) → Publicación |
+
+«Editores» son los socios cuya área contiene «Edición». El dueño de la licencia de ATOM es `ATOM_OWNER_EMAIL` o, si no se define, el socio cuya área contiene «Sistemas».
+
+## Puesta en marcha
+
+### 1. Base de datos MySQL
+
+Para empezar sirve el plan gratuito de MySQL de Aiven (1 GB de disco, sin tarjeta). Funciona cualquier MySQL 8.
+
+1. Crea el servicio MySQL y copia la URL de conexión en `DATABASE_URL` (agrega `?sslaccept=strict` si el proveedor exige SSL).
+2. Si al migrar aparece un error al crear los triggers, activa `log_bin_trust_function_creators` en la configuración avanzada del servicio y vuelve a migrar.
+
+### 2. Inicio de sesión con Google
+
+1. En Google Cloud Console → APIs y servicios → Credenciales, crea un «ID de cliente de OAuth» de tipo aplicación web.
+2. URI de redirección autorizada: `https://TU-DOMINIO/api/auth/callback/google` (y `http://localhost:3000/api/auth/callback/google` para desarrollo).
+3. Copia el ID y el secreto en `AUTH_GOOGLE_ID` y `AUTH_GOOGLE_SECRET`.
+
+### 3. Variables de entorno
+
+Copia `.env.example` a `.env` y complétalo. Lo más importante:
+
+- `SOCIOS`: correo:nombre:área:zona:teléfono de cada socio, separados por `;`. Solo esos correos pueden entrar.
+- `AUTH_SECRET`: genera uno con `npx auth secret`.
+- `CLAUDE_API_TOKEN`: un token largo y aleatorio (por ejemplo `openssl rand -hex 32`). Es la llave del bot.
+
+### 4. Local
+
+```bash
+npm install
+npm run db:migrate   # crea las tablas y los triggers
+npm run db:seed      # socios, bot y las piezas que ya están en producción
+npm run dev
+```
+
+### 5. Vercel
+
+1. Importa el repositorio en Vercel.
+2. Carga las mismas variables de entorno en el proyecto.
+3. Comando de build: el de `package.json` (`prisma generate && next build`). Las migraciones se aplican aparte con `npm run db:migrate` apuntando a la base de producción.
+4. El plan Hobby de Vercel es solo para uso no comercial; para el negocio corresponde Pro.
+
+## WhatsApp
+
+Los avisos salen por la API de WhatsApp Cloud de Meta. Sin configurar, se guardan en la bitácora y se ven en `/avisos`, pero no se envían.
+
+1. En Meta for Developers crea una app de tipo Business y agrega WhatsApp. Registra el número del equipo.
+2. Crea una plantilla de categoría **Utilidad** llamada `aviso_bitacora`, idioma español, con este cuerpo:
+   `Bitácora Reels 3D: {{1}}`
+3. Cuando Meta la apruebe, carga `WHATSAPP_TOKEN` (token permanente de un usuario del sistema) y `WHATSAPP_PHONE_NUMBER_ID`.
+4. Cada socio pone su número con código de país en `/avisos`.
+
+Meta cobra cada mensaje de plantilla según el país de quien lo recibe. Con unas 30 piezas al mes, 6 cambios por pieza y 3 socios son unos 500 avisos al mes.
+
+## API para Claude
+
+Todas las llamadas llevan `Authorization: Bearer CLAUDE_API_TOKEN`. Para que Claude llegue a la API desde la nube, agrega el dominio de la app en claude.ai → Configuración → Capacidades (en la cuenta de cada socio que lo use).
+
+```bash
+# Piezas con su etapa actual
+curl -H "Authorization: Bearer $TOKEN" https://TU-DOMINIO/api/piezas
+
+# Agregar una pieza (por ejemplo, desde el calendario del mes)
+curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"titulo":"Fobos P1: Marte se va a quedar sin una luna","tipo":"VIDEO_3D","redes":["INSTAGRAM","TIKTOK","YOUTUBE","FACEBOOK"],"fechaPublicacion":"2026-11-06","formato":"Miniserie","duracionSeg":60}' \
+  https://TU-DOMINIO/api/piezas
+
+# Registrar un avance de Claude
+curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"piezaId":3,"etapa":"guion","estado":"EN_REVISION","enlace":"https://drive.google.com/drive/folders/...","nota":"18 frases, 195 palabras"}' \
+  https://TU-DOMINIO/api/eventos
+```
+
+## Estructura
+
+```
+prisma/schema.prisma          modelo de datos
+prisma/migrations/            tablas + triggers de la bitácora
+prisma/seed.ts                carga inicial
+src/lib/etapas.ts             tipos, etapas, redes y quién responde por cada etapa
+src/lib/estado.ts             cálculo del estado de cada pieza a partir de la bitácora
+src/lib/registrar.ts          validación y registro de avances + avisos
+src/lib/whatsapp.ts           envío por la API de WhatsApp Cloud
+src/app/(app)/                pantallas (requieren sesión de socio)
+src/app/api/                  API del bot y NextAuth
+```

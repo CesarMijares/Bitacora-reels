@@ -1,0 +1,83 @@
+"use server";
+import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
+import { z } from "zod";
+import type { AvisoModo, Estado, Red, TipoPieza } from "@prisma/client";
+import { db } from "@/lib/db";
+import { registrarAvance } from "@/lib/registrar";
+import { socioActual } from "@/lib/sesion";
+import { REDES, esVideo } from "@/lib/etapas";
+
+export type Res = { ok?: string; error?: string } | null;
+
+export async function accionRegistrar(_: Res, f: FormData): Promise<Res> {
+  const u = await socioActual();
+  try {
+    const ip = (await headers()).get("x-forwarded-for")?.split(",")[0] ?? undefined;
+    const r = await registrarAvance(
+      u,
+      {
+        piezaId: Number(f.get("pieza")),
+        etapa: String(f.get("etapa") ?? ""),
+        estado: (f.get("estado") as Estado) || undefined,
+        red: (f.get("red") as Red) || null,
+        enlace: String(f.get("enlace") ?? ""),
+        nota: String(f.get("nota") ?? ""),
+      },
+      "WEB",
+      ip,
+    );
+    revalidatePath("/", "layout");
+    return { ok: r.mensaje };
+  } catch (e) {
+    return { error: (e as Error).message };
+  }
+}
+
+const NuevaPieza = z.object({
+  titulo: z.string().trim().min(5, "Escribe el título de la pieza."),
+  tipo: z.enum(["VIDEO_3D", "VIDEO_ATOM", "IMAGEN", "CARRUSEL"]),
+  redes: z.array(z.enum(["INSTAGRAM", "TIKTOK", "YOUTUBE", "FACEBOOK", "LINKEDIN"])).min(1, "Elige al menos una red donde se va a publicar."),
+  fecha: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Elige la fecha de publicación."),
+  formato: z.string().min(1),
+  medida: z.coerce.number().int().positive().optional(),
+  serie: z.string().trim().optional(),
+});
+
+export async function accionNuevaPieza(_: Res, f: FormData): Promise<Res> {
+  const u = await socioActual();
+  const r = NuevaPieza.safeParse({
+    titulo: f.get("titulo"), tipo: f.get("tipo"), redes: f.getAll("redes"), fecha: f.get("fecha"),
+    formato: f.get("formato"), medida: f.get("medida") || undefined, serie: f.get("serie") || undefined,
+  });
+  if (!r.success) return { error: r.error.issues[0].message };
+  const d = r.data;
+  const tipo = d.tipo as TipoPieza;
+  const redes = d.redes.filter((x) => esVideo(tipo) || !REDES.find((y) => y.k === x)?.soloVideo) as Red[];
+  if (!redes.length) return { error: "YouTube Shorts solo admite video: elige otra red." };
+  const sp = d.serie?.match(/^(.*?)\s+(\S+)$/);
+  const p = await db.pieza.create({
+    data: {
+      titulo: d.titulo, tipo, redes, formato: d.formato, fechaPublicacion: new Date(d.fecha + "T00:00:00Z"),
+      duracionSeg: esVideo(tipo) ? d.medida ?? 60 : null, laminas: tipo === "CARRUSEL" ? d.medida ?? 7 : null,
+      serie: sp?.[1] ?? null, parte: sp?.[2] ?? null, creadoPorId: u.id,
+    },
+  });
+  // Aviso de tema parecido
+  const palabras = d.titulo.toLowerCase().split(/\W+/).filter((w) => w.length > 4);
+  const otras = await db.pieza.findMany({ where: { id: { not: p.id } }, select: { titulo: true } });
+  const par = otras.find((o) => palabras.filter((w) => o.titulo.toLowerCase().includes(w)).length >= 2);
+  revalidatePath("/", "layout");
+  return { ok: `Agregada «${p.titulo}».${par ? ` Ojo: se parece a «${par.titulo}».` : ""}` };
+}
+
+export async function accionPrefs(_: Res, f: FormData): Promise<Res> {
+  const u = await socioActual();
+  const modo = String(f.get("modo")) as AvisoModo;
+  if (!["TODOS", "TURNO", "PAUSA"].includes(modo)) return { error: "Opción no válida." };
+  const tel = String(f.get("telefono") ?? "").trim();
+  if (tel && !/^\+\d{8,15}$/.test(tel.replace(/\s/g, ""))) return { error: "Escribe el teléfono con código de país, por ejemplo +593991234567." };
+  await db.user.update({ where: { id: u.id }, data: { avisoModo: modo, avisoPropios: f.get("propios") === "on", telefono: tel.replace(/\s/g, "") } });
+  revalidatePath("/avisos");
+  return { ok: "Preferencias guardadas." };
+}
