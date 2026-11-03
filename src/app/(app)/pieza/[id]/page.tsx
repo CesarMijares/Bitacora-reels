@@ -42,7 +42,11 @@ export default async function Ficha({ params }: { params: Promise<{ id: string }
         {redesDe(p).map((k) => { const ev = P[k]; return (
           <div className="redrow" key={k}><b>{redN(k)}</b>{ev ? <Pill s="LISTO" texto="Publicado" /> : <Pill s="PENDIENTE" />}
             <span className="ev-meta">{ev ? <>{fmt(ev.createdAt, u.zonaHoraria)} · {ev.usuario.name} · <a className="ev-link" href={ev.enlace ?? "#"} target="_blank" rel="noopener noreferrer">ver publicación</a></> : "Sin publicar"}</span></div>); })}
-        <p style={{ margin: "18px 0 0" }}><Link className="btn ghost" href={`/registrar?pieza=${p.id}`}>Registrar avance de esta pieza</Link></p>
+        {/* Trazabilidad Codex: accesos a edición y registro desde la ficha — 2026-11-03 09:13 America/Guayaquil. */}
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 18 }}>
+          <Link className="btn ghost" href={`/pieza/${p.id}/editar`}>Editar pieza</Link>
+          <Link className="btn ghost" href={`/registrar?pieza=${p.id}`}>Registrar avance de esta pieza</Link>
+        </div>
       </div>
     </section>
   );

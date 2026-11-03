@@ -71,6 +71,53 @@ export async function accionNuevaPieza(_: Res, f: FormData): Promise<Res> {
   return { ok: `Agregada «${p.titulo}».${par ? ` Ojo: se parece a «${par.titulo}».` : ""}` };
 }
 
+// Trazabilidad Codex: acción para editar título, fecha y redes — 2026-11-03 09:13 America/Guayaquil.
+const EditarPieza = z.object({
+  id: z.coerce.number().int().positive("Pieza no válida."),
+  titulo: z.string().trim().min(5, "Escribe un título de al menos 5 caracteres.").max(200, "El título no puede superar 200 caracteres."),
+  redes: z.array(z.enum(["INSTAGRAM", "TIKTOK", "YOUTUBE", "FACEBOOK", "LINKEDIN"])).min(1, "Elige al menos una red."),
+  fecha: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Elige una fecha válida."),
+});
+
+// Trazabilidad Codex: edición segura de metadatos sin alterar eventos ni etapas — 2026-11-03 09:13 America/Guayaquil.
+export async function accionEditarPieza(_: Res, f: FormData): Promise<Res> {
+  await socioActual();
+  const r = EditarPieza.safeParse({
+    id: f.get("id"), titulo: f.get("titulo"), redes: f.getAll("redes"), fecha: f.get("fecha"),
+  });
+  if (!r.success) return { error: r.error.issues[0].message };
+  const d = r.data;
+  const fecha = new Date(`${d.fecha}T00:00:00.000Z`);
+  if (Number.isNaN(fecha.getTime()) || fecha.toISOString().slice(0, 10) !== d.fecha) {
+    return { error: "La fecha indicada no existe." };
+  }
+  if (new Set(d.redes).size !== d.redes.length) return { error: "Una red está seleccionada más de una vez." };
+
+  const pieza = await db.pieza.findUnique({
+    where: { id: d.id },
+    select: { id: true, tipo: true, eventos: { where: { etapa: "publica", estadoNuevo: "LISTO", red: { not: null } }, select: { red: true } } },
+  });
+  if (!pieza) return { error: "No encontramos esa pieza." };
+  const redes = d.redes as Red[];
+  if (!esVideo(pieza.tipo) && redes.some((red) => REDES.find((opcion) => opcion.k === red)?.soloVideo)) {
+    return { error: "YouTube Shorts solo admite video. Quita esa red o cambia el tipo de pieza." };
+  }
+  const publicadas = new Set(pieza.eventos.flatMap((evento) => evento.red ? [evento.red] : []));
+  if ([...publicadas].some((red) => !redes.includes(red))) {
+    return { error: "No puedes quitar una red donde ya se registró una publicación." };
+  }
+
+  try {
+    await db.pieza.update({ where: { id: d.id }, data: { titulo: d.titulo, fechaPublicacion: fecha, redes } });
+  } catch {
+    return { error: "No se pudieron guardar los cambios. Inténtalo de nuevo." };
+  }
+  revalidatePath("/", "layout");
+  revalidatePath(`/pieza/${d.id}`);
+  revalidatePath(`/pieza/${d.id}/editar`);
+  return { ok: "Cambios guardados." };
+}
+
 export async function accionPrefs(_: Res, f: FormData): Promise<Res> {
   const u = await socioActual();
   const modo = String(f.get("modo")) as AvisoModo;
