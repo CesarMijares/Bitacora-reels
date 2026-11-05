@@ -132,3 +132,4 @@ a{color:var(--accent)}
 .topbar-user{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--ink-2)}
 .ok{font-size:14px;color:var(--st-listo);background:var(--tint-listo);border-radius:8px;padding:10px 12px;margin:0 0 16px}
 .login{max-width:420px;margin:12vh auto;text-align:center}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}

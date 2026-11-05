@@ -2,6 +2,7 @@ import { db } from "@/lib/db";
 import { fmt } from "@/lib/estado";
 import { socioActual } from "@/lib/sesion";
 import { FormPrefs } from "@/components/FormPrefs";
+import { FormTelefono } from "@/components/FormTelefono";
 
 export const dynamic = "force-dynamic";
 
@@ -24,8 +25,8 @@ export default async function Avisos({ searchParams }: { searchParams: Promise<{
           <FormPrefs modo={u.avisoModo} propios={u.avisoPropios} telefono={u.telefono} />
           <h2 style={{ marginTop: 24 }}>Socios</h2>
           {socios.map((s) => (
-            <div className="socio" key={s.id}><div className="socio-head"><b>{s.name}</b><span className="mono">{s.telefono ? s.telefono.replace(/(\+\d{3})\d+(\d{4})/, "$1 *** $2") : "sin teléfono"}</span></div>
-              <span className="ev-meta">{{ TODOS: "Todos los cambios", TURNO: "Solo cuando le toca, aprobaciones y rechazos", PAUSA: "Pausado" }[s.avisoModo]}</span></div>
+            <div className="socio" key={s.id}><div className="socio-head"><b>{s.name}</b><span className="ev-meta">{{ TODOS: "Todos los cambios", TURNO: "Solo cuando le toca, aprobaciones y rechazos", PAUSA: "Pausado" }[s.avisoModo]}</span></div>
+              <FormTelefono id={s.id} telefono={s.telefono} /></div>
           ))}
         </div>
         <div className="panel" style={{ minWidth: 0 }}>

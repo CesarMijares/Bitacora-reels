@@ -147,3 +147,16 @@ export async function accionPrefs(_: Res, f: FormData): Promise<Res> {
   revalidatePath("/avisos");
   return { ok: "Preferencias guardadas." };
 }
+
+/** Cualquier socio puede corregir el WhatsApp de otro socio (todos tienen el mismo acceso). */
+export async function accionTelefonoSocio(_: Res, f: FormData): Promise<Res> {
+  await socioActual();
+  const id = String(f.get("id") ?? "");
+  const tel = String(f.get("telefono") ?? "").replace(/[\s-]/g, "");
+  if (!/^\+\d{8,15}$/.test(tel)) return { error: "Escribe el teléfono con + y código de país, por ejemplo +573001234567." };
+  const s = await db.user.findUnique({ where: { id } });
+  if (!s || s.rol !== "SOCIO") return { error: "Socio no encontrado." };
+  await db.user.update({ where: { id }, data: { telefono: tel } });
+  revalidatePath("/avisos");
+  return { ok: `WhatsApp de ${s.name} actualizado.` };
+}
