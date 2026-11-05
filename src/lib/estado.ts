@@ -40,6 +40,8 @@ export function estadoEtapa(p: PiezaE, k: string): { s: Estado; last: EventoU | 
   let s: Estado = "PENDIENTE";
   let last: EventoU | null = null;
   for (const e of asc(p)) if (e.etapa === k) { s = e.estadoNuevo; last = e; }
+  // Las piezas creadas en la web (o antes de existir esta etapa) no pasan por aprobación de idea.
+  if (k === "idea" && !last) s = "LISTO";
   if (k === "publica") {
     const n = Object.keys(publicadas(p)).length, tot = redesDe(p).length;
     if (n) s = n >= tot ? "LISTO" : "EN_CURSO";
@@ -53,6 +55,17 @@ export function actual(p: PiezaE): { et: EtapaDef; s: Estado } | null {
     if (s !== "LISTO") return { et, s };
   }
   return null;
+}
+
+/** Piezas cuya etapa actual espera aprobación de un socio, con quién la mandó a revisión. */
+export function porAprobar(ps: PiezaE[]) {
+  return ps.flatMap((p) => {
+    const cur = actual(p);
+    if (!cur || cur.s !== "EN_REVISION") return [];
+    const envio = estadoEtapa(p, cur.et.k).last!;
+    const conEnlace = [...p.eventos].reverse().find((e) => e.etapa === cur.et.k && e.enlace);
+    return [{ p, et: cur.et, envio, enlace: conEnlace?.enlace ?? "" }];
+  });
 }
 
 export function miembros(grupo: Grupo, users: User[]): User[] {

@@ -10,6 +10,7 @@ Stack: Next.js 15 (App Router) · TypeScript · Prisma 6 · MySQL · NextAuth v5
 | --- | --- |
 | Tablero (`/`) | Todas las piezas con sus etapas, la etapa actual, el responsable, las redes (en verde las ya publicadas) y los atrasos. Filtros por tipo, red y estado. |
 | Nueva pieza (`/nueva`) | Agrega un video 3D, video ATOM, imagen o carrusel, con sus redes, fecha, formato y serie. Avisa si el título se parece a otra pieza. |
+| Por aprobar (`/aprobar`) | Lo único que necesita a un socio: ideas, guiones, videos y diseños en «En revisión». Se aprueba o rechaza con un clic (al rechazar, la nota es obligatoria). Las ideas del mes se aprueban todas de una vez. Nadie aprueba lo que él mismo mandó a revisión. |
 | Registrar avance (`/registrar`) | Cambia el estado de una etapa. Pide enlace de Drive para «Listo», nota para «Rechazado» y no deja saltarse etapas. La publicación se registra red por red, con el enlace, quién publicó y la fecha y hora en que salió (puede ser anterior al registro; las dos quedan guardadas). |
 | Mis pendientes (`/pendientes`) | Lo que le toca a cada socio. Las tareas de edición las ven Oswaldo y Leonard hasta que uno la marca «En curso». Los guiones por aprobar los ven los tres. |
 | Ficha (`/pieza/[id]`) | Bitácora completa de la pieza, estado de la publicación en cada red y el historial de cambios de sus datos. |
@@ -28,10 +29,14 @@ Etapas por tipo (en `src/lib/etapas.ts`):
 
 | Tipo | Etapas |
 | --- | --- |
-| Video 3D | Guion (Claude) → Video sin voz (Claude) → Voz (editores) → Edición (editores) → Publicación (cualquier socio) |
-| Video ATOM | Video ATOM (dueño de la licencia) → Revisión (editores) → Publicación |
-| Imagen | Texto (Claude) → Diseño (Claude) → Revisión (editores) → Publicación |
-| Carrusel | Guion de láminas (Claude) → Diseño de láminas (Claude) → Revisión (editores) → Publicación |
+| Video 3D | Idea (socios) → Guion (Claude) → Video sin voz (Claude) → Voz (editores) → Edición (editores) → Publicación (cualquier socio) |
+| Video ATOM | Idea → Video ATOM (dueño de la licencia) → Revisión (editores) → Publicación |
+| Imagen | Idea → Texto (Claude) → Diseño (Claude) → Revisión (editores) → Publicación |
+| Carrusel | Idea → Guion de láminas (Claude) → Diseño de láminas (Claude) → Revisión (editores) → Publicación |
+
+La etapa «Idea» solo pide aprobación cuando la pieza la propone Claude por API; las piezas creadas en la web empiezan con la idea aprobada.
+
+Claude nunca aprueba: deja sus etapas «En revisión» y un socio las aprueba o rechaza en «Por aprobar» (o en la ficha). Al aprobar se reutiliza el enlace con el que se mandó a revisar.
 
 «Editores» son los socios cuya área contiene «Edición». El dueño de la licencia de ATOM es `ATOM_OWNER_EMAIL` o, si no se define, el socio cuya área contiene «Sistemas».
 
@@ -95,12 +100,17 @@ Todas las llamadas llevan `Authorization: Bearer CLAUDE_API_TOKEN`. Para que Cla
 # Piezas con su etapa actual
 curl -H "Authorization: Bearer $TOKEN" https://TU-DOMINIO/api/piezas
 
-# Agregar una pieza (por ejemplo, desde el calendario del mes)
+# Proponer una pieza (entra con la idea «En revisión»; acepta "nota" con el gancho o la fuente)
 curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
   -d '{"titulo":"Fobos P1: Marte se va a quedar sin una luna","tipo":"VIDEO_3D","redes":["INSTAGRAM","TIKTOK","YOUTUBE","FACEBOOK"],"fechaPublicacion":"2026-11-06","formato":"Miniserie","duracionSeg":60}' \
   https://TU-DOMINIO/api/piezas
 
-# Registrar un avance de Claude
+# Proponer el calendario del mes en lote: un solo WhatsApp con el enlace a «Por aprobar»
+curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"piezas":[{"titulo":"…","tipo":"VIDEO_3D","redes":["INSTAGRAM","TIKTOK"],"fechaPublicacion":"2026-12-01","nota":"Gancho: … · Fuente: …"}]}' \
+  https://TU-DOMINIO/api/piezas
+
+# Registrar un avance de Claude (solo «En curso» o «En revisión»)
 curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
   -d '{"piezaId":3,"etapa":"guion","estado":"EN_REVISION","enlace":"https://drive.google.com/drive/folders/...","nota":"18 frases, 195 palabras"}' \
   https://TU-DOMINIO/api/eventos

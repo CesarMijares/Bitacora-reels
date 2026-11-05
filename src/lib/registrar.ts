@@ -1,6 +1,6 @@
 import type { Estado, Red, User } from "@prisma/client";
 import { db } from "./db";
-import { BOT_PUEDE, ESTADO_N, ETAPAS, TIPO_N, redN } from "./etapas";
+import { BOT_PUEDE, ESTADO_N, ETAPAS, SIN_ENLACE, TIPO_N, redN } from "./etapas";
 import { cuandoPub, esCorreccion, estadoEtapa, fmt, localAUtc, miembros, nombreGrupo, pubInfo, publicadas, redesDe, type PiezaE } from "./estado";
 import { enviarWhatsApp } from "./whatsapp";
 
@@ -14,7 +14,7 @@ const cargar = (id: number) =>
   db.pieza.findUnique({ where: { id }, include: { eventos: { include: { usuario: true }, orderBy: { createdAt: "asc" } } } });
 
 /** Valida y registra un avance. Devuelve un mensaje para mostrar. Lanza Error con el motivo si no se puede. */
-export async function registrarAvance(u: User, x: Entrada, origen: "WEB" | "API", ip?: string) {
+export async function registrarAvance(u: User, x: Entrada, origen: "WEB" | "API", ip?: string, opc: { avisar?: boolean } = {}) {
   const p = await cargar(x.piezaId);
   if (!p) throw new Error("La pieza no existe.");
   const etapas = ETAPAS[p.tipo];
@@ -24,18 +24,25 @@ export async function registrarAvance(u: User, x: Entrada, origen: "WEB" | "API"
 
   const pub = et.k === "publica";
   const nuevo: Estado = pub ? "LISTO" : (x.estado as Estado);
-  const enlace = (x.enlace ?? "").trim(), nota = (x.nota ?? "").trim();
-  const { s: antes } = estadoEtapa(p, et.k);
+  const nota = (x.nota ?? "").trim();
+  const { s: antes, last } = estadoEtapa(p, et.k);
+  // Al aprobar algo que estaba En revisión se reutiliza el enlace con el que se mandó a revisar.
+  const previo = [...p.eventos].reverse().find((e) => e.etapa === et.k && e.enlace)?.enlace ?? "";
+  const enlace = (x.enlace ?? "").trim() || (!pub && x.estado === "LISTO" && antes === "EN_REVISION" ? previo : "");
   let publicadoEn: Date | null = null;
 
   if (!nuevo || nuevo === "PENDIENTE") throw new Error("Elige el nuevo estado.");
+  if (u.rol === "BOT" && (nuevo === "LISTO" || nuevo === "RECHAZADO"))
+    throw new Error("Claude no aprueba ni rechaza: deja la etapa «En revisión» y la aprueba un socio.");
+  if (u.rol === "SOCIO" && nuevo === "LISTO" && antes === "EN_REVISION" && last?.usuarioId === u.id)
+    throw new Error("Tú la mandaste a revisión: la tiene que aprobar otro socio.");
   if (!pub && nuevo === antes) throw new Error(`La etapa ya está en «${ESTADO_N[antes]}».`);
   if (pub) {
     if (!x.red || !redesDe(p).includes(x.red)) throw new Error("Elige una de las redes de esta pieza.");
     if (publicadas(p)[x.red]) throw new Error(`Ya está registrada la publicación en ${redN(x.red)}.`);
     if (!/^https:\/\//.test(enlace)) throw new Error(`Pega el enlace de la publicación en ${redN(x.red)}.`);
     publicadoEn = x.publicadoEn ? fechaPub(x.publicadoEn, u.zonaHoraria) : new Date();
-  } else if (nuevo === "LISTO" && !/^https:\/\/(drive|docs)\.google\.com\//.test(enlace)) {
+  } else if (nuevo === "LISTO" && !SIN_ENLACE.includes(et.k) && !/^https:\/\/(drive|docs)\.google\.com\//.test(enlace)) {
     throw new Error("Para marcar «Listo» pega el enlace de Drive donde está el entregable.");
   }
   if (nuevo === "RECHAZADO" && nota.length < 5) throw new Error("Para rechazar escribe en la nota qué hay que corregir.");
@@ -51,7 +58,7 @@ export async function registrarAvance(u: User, x: Entrada, origen: "WEB" | "API"
   });
 
   const despues = (await cargar(p.id))!;
-  const avisos = await notificar(despues, ev.id);
+  const avisos = opc.avisar === false ? 0 : await notificar(despues, ev.id);
   const sig = nuevo === "LISTO" && !pub ? etapas[etapas.indexOf(et) + 1] : undefined;
   const users = await db.user.findMany();
   const base = pub
@@ -99,7 +106,7 @@ export async function corregirPublicacion(u: User, x: Correccion, ip?: string) {
 }
 
 /** Crea y envía los avisos de un evento según las preferencias de cada socio. Devuelve cuántos se generaron. */
-async function notificar(p: PiezaE, eventoId: number) {
+export async function notificar(p: PiezaE, eventoId: number, lote?: { linea: string; ruta: string }) {
   const ev = p.eventos.find((e) => e.id === eventoId)!;
   const users = await db.user.findMany();
   const socios = users.filter((u) => u.rol === "SOCIO" && u.activo);
@@ -114,7 +121,7 @@ async function notificar(p: PiezaE, eventoId: number) {
     if (s.id === ev.usuarioId && !s.avisoPropios) continue;
     const leToca = !!sig && miembros(sig.grupo, users).some((m) => m.id === s.id);
     const revision = ev.estadoNuevo === "EN_REVISION", rech = ev.estadoNuevo === "RECHAZADO";
-    if (s.avisoModo === "TURNO" && !leToca && !revision && !rech) continue;
+    if (s.avisoModo === "TURNO" && !leToca && !revision && !rech && !lote) continue;
     const correccion = esCorreccion(p, ev);
     const linea = correccion
       ? `Corregida la publicación en ${redN(ev.red!)}: ${ev.nota ?? ""}`
@@ -123,8 +130,10 @@ async function notificar(p: PiezaE, eventoId: number) {
       : `${et.n}: ${ESTADO_N[ev.estadoAnterior]} → ${ESTADO_N[ev.estadoNuevo]}`;
     const extra = rech && ev.nota ? `\nMotivo: ${ev.nota}`
       : sig ? `\nSigue: ${sig.n} (${leToca ? "te toca a ti" : nombreGrupo(sig.grupo, users)})`
-      : revision ? "\nNecesita aprobación de un socio." : "";
-    const texto = `*Bitácora Reels 3D*\n${p.titulo} · ${TIPO_N[p.tipo]}\n${linea}\nPor ${ev.usuario.name} · ${fmt(ev.createdAt, s.zonaHoraria)}${extra}\nVer ficha: ${app}/pieza/${p.id}`;
+      : revision ? `\nAprueba o rechaza aquí: ${app}/aprobar` : "";
+    const texto = lote
+      ? `*Bitácora Reels 3D*\n${lote.linea}\nPor ${ev.usuario.name} · ${fmt(ev.createdAt, s.zonaHoraria)}\nRevísalas aquí: ${app}${lote.ruta}`
+      : `*Bitácora Reels 3D*\n${p.titulo} · ${TIPO_N[p.tipo]}\n${linea}\nPor ${ev.usuario.name} · ${fmt(ev.createdAt, s.zonaHoraria)}${extra}\nVer ficha: ${app}/pieza/${p.id}`;
     const r = await enviarWhatsApp(s.telefono, texto);
     await db.notificacion.create({ data: { eventoId, usuarioId: s.id, texto, enviado: r.ok, error: r.error ?? null } });
     n++;

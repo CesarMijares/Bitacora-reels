@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
-import { ESTADO_N, ETAPAS, TIPO_N, esVideo, redN } from "@/lib/etapas";
-import { actual, atrasado, estadoEtapa, fdia, fmt, pubInfo, quien, redesDe, registradoDespues } from "@/lib/estado";
+import { ESTADO_N, ETAPAS, SIN_ENLACE, TIPO_N, esVideo, redN } from "@/lib/etapas";
+import { actual, atrasado, estadoEtapa, fdia, fmt, porAprobar, pubInfo, quien, redesDe, registradoDespues } from "@/lib/estado";
 import { socioActual } from "@/lib/sesion";
 import { Pill, RedesChips, Timeline, cls } from "@/components/ui";
+import { FormAprobar } from "@/components/FormAprobar";
 
 export const dynamic = "force-dynamic";
 
@@ -14,7 +15,7 @@ export default async function Ficha({ params }: { params: Promise<{ id: string }
   const p = await db.pieza.findUnique({ where: { id: Number(id) }, include: { eventos: { include: { usuario: true }, orderBy: { createdAt: "asc" } }, cambios: { include: { usuario: true }, orderBy: { createdAt: "desc" } } } });
   if (!p) notFound();
   const users = await db.user.findMany();
-  const cur = actual(p), late = atrasado(p), I = pubInfo(p);
+  const cur = actual(p), late = atrasado(p), I = pubInfo(p), rev = porAprobar([p])[0];
   const medida = esVideo(p.tipo) ? `${p.duracionSeg} s` : p.tipo === "CARRUSEL" ? `${p.laminas} láminas` : "1 imagen";
   return (
     <section className="grid2">
@@ -45,6 +46,16 @@ export default async function Ficha({ params }: { params: Promise<{ id: string }
         )}
       </div>
       <div className="panel" style={{ minWidth: 0 }}>
+        {rev && (
+          <div style={{ border: "1px solid var(--st-rev)", background: "var(--tint-rev)", borderRadius: 10, padding: 14, marginBottom: 20 }}>
+            <h2 style={{ marginTop: 0 }}>{rev.et.n} por aprobar</h2>
+            <p className="ev-meta" style={{ marginTop: 0 }}>Enviado por {rev.envio.usuario.name}, {fmt(rev.envio.createdAt, u.zonaHoraria)}.{rev.envio.nota ? ` «${rev.envio.nota}»` : ""}</p>
+            {rev.enlace && <p style={{ margin: "0 0 10px" }}><a className="ev-link" href={rev.enlace} target="_blank" rel="noopener noreferrer">Ver entregable</a></p>}
+            {rev.envio.usuarioId === u.id
+              ? <p className="hint">Lo mandaste tú a revisión: lo aprueba otro socio.</p>
+              : <FormAprobar piezaId={p.id} etapa={rev.et.k} etapaN={rev.et.n} pideEnlace={!rev.enlace && !SIN_ENLACE.includes(rev.et.k)} />}
+          </div>
+        )}
         <h2>Datos de la pieza</h2>
         <dl className="kv">
           <dt>Publica</dt><dd className={late ? "late" : ""}>{fdia(p.fechaPublicacion)} {p.fechaPublicacion.getUTCFullYear()}{late ? " · atrasada" : ""}</dd>

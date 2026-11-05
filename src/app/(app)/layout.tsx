@@ -1,9 +1,11 @@
 import { signOut } from "@/auth";
-import { socioActual } from "@/lib/sesion";
+import { piezasConEventos, socioActual } from "@/lib/sesion";
+import { porAprobar } from "@/lib/estado";
 import { Nav } from "@/components/Nav";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const u = await socioActual();
+  const pendientes = porAprobar(await piezasConEventos()).length;
   return (
     <div className="wrap">
       <header className="top">
@@ -15,8 +17,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           </form>
         </div>
       </header>
-      <p className="team"><b>Tres socios con el mismo acceso.</b> Cualquier socio aprueba guiones y publica.</p>
-      <Nav />
+      <p className="team"><b>Tres socios con el mismo acceso.</b> Claude produce; cualquier socio aprueba ideas, guiones y videos, y publica.</p>
+      <Nav porAprobar={pendientes} />
       {children}
     </div>
   );

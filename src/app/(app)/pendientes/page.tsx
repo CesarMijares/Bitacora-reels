@@ -32,7 +32,7 @@ export default async function Pendientes() {
             <h3>{p.titulo}</h3>
             <div className="ev-meta">{txt}: <b>{cur.et.n}</b> · {TIPO_N[p.tipo]}</div>
             <div><RedesChips p={p} /></div>
-            <Link className="btn ghost" href={`/registrar?pieza=${p.id}`} style={{ textAlign: "center", textDecoration: "none" }}>Registrar avance</Link>
+            <Link className="btn ghost" href={cur.s === "EN_REVISION" ? `/pieza/${p.id}` : `/registrar?pieza=${p.id}`} style={{ textAlign: "center", textDecoration: "none" }}>{cur.s === "EN_REVISION" ? "Aprobar o rechazar" : "Registrar avance"}</Link>
           </div>
         )) : <p className="empty">No tienes nada pendiente.</p>}
       </div>

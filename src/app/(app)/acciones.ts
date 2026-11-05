@@ -180,3 +180,46 @@ export async function accionCorregirPub(_: Res, f: FormData): Promise<Res> {
     return { error: (e as Error).message };
   }
 }
+
+/** Aprobar o rechazar la etapa que está En revisión (desde la cola «Por aprobar» o la ficha). */
+export async function accionAprobar(_: Res, f: FormData): Promise<Res> {
+  const u = await socioActual();
+  const decision = String(f.get("decision") ?? "");
+  if (decision !== "aprobar" && decision !== "rechazar") return { error: "Elige aprobar o rechazar." };
+  try {
+    const ip = (await headers()).get("x-forwarded-for")?.split(",")[0] ?? undefined;
+    const r = await registrarAvance(u, {
+      piezaId: Number(f.get("pieza")),
+      etapa: String(f.get("etapa") ?? ""),
+      estado: decision === "aprobar" ? "LISTO" : "RECHAZADO",
+      enlace: String(f.get("enlace") ?? ""),
+      nota: String(f.get("nota") ?? ""),
+    }, "WEB", ip);
+    revalidatePath("/", "layout");
+    return { ok: r.mensaje };
+  } catch (e) {
+    return { error: (e as Error).message };
+  }
+}
+
+/** Aprueba de una vez todas las ideas que propuso Claude (sin un WhatsApp por cada una). */
+export async function accionAprobarIdeas(_: Res, f: FormData): Promise<Res> {
+  const u = await socioActual();
+  const ids = f.getAll("ids").map(Number).filter(Number.isInteger);
+  if (!ids.length) return { error: "No hay ideas seleccionadas." };
+  const ip = (await headers()).get("x-forwarded-for")?.split(",")[0] ?? undefined;
+  let ok = 0;
+  const errores: string[] = [];
+  for (const id of ids) {
+    try {
+      await registrarAvance(u, { piezaId: id, etapa: "idea", estado: "LISTO", nota: "Aprobada en lote" }, "WEB", ip, { avisar: false });
+      ok++;
+    } catch (e) {
+      errores.push(`#${id}: ${(e as Error).message}`);
+    }
+  }
+  revalidatePath("/", "layout");
+  return errores.length
+    ? { error: `Aprobaste ${ok}. No se pudieron aprobar ${errores.length}: ${errores.join(" · ")}` }
+    : { ok: `Aprobaste ${ok} idea${ok === 1 ? "" : "s"}. Claude empieza los guiones por orden de fecha.` };
+}
