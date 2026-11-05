@@ -71,51 +71,70 @@ export async function accionNuevaPieza(_: Res, f: FormData): Promise<Res> {
   return { ok: `Agregada «${p.titulo}».${par ? ` Ojo: se parece a «${par.titulo}».` : ""}` };
 }
 
-// Trazabilidad Codex: acción para editar título, fecha y redes — 2026-11-03 09:13 America/Guayaquil.
+// Edición de los datos de una pieza. El tipo no se edita: de él dependen las etapas y la bitácora.
+// Cada campo que cambia queda en CambioPieza (quién, cuándo, antes y después).
 const EditarPieza = z.object({
   id: z.coerce.number().int().positive("Pieza no válida."),
   titulo: z.string().trim().min(5, "Escribe un título de al menos 5 caracteres.").max(200, "El título no puede superar 200 caracteres."),
   redes: z.array(z.enum(["INSTAGRAM", "TIKTOK", "YOUTUBE", "FACEBOOK", "LINKEDIN"])).min(1, "Elige al menos una red."),
   fecha: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Elige una fecha válida."),
+  formato: z.string().trim().min(1, "Elige el formato."),
+  medida: z.coerce.number().int().positive("La duración o las láminas deben ser un número mayor que cero.").optional(),
+  serie: z.string().trim().max(100).optional(),
+  carpeta: z.string().trim().max(500).optional(),
 });
 
-// Trazabilidad Codex: edición segura de metadatos sin alterar eventos ni etapas — 2026-11-03 09:13 America/Guayaquil.
 export async function accionEditarPieza(_: Res, f: FormData): Promise<Res> {
-  await socioActual();
+  const u = await socioActual();
   const r = EditarPieza.safeParse({
-    id: f.get("id"), titulo: f.get("titulo"), redes: f.getAll("redes"), fecha: f.get("fecha"),
+    id: f.get("id"), titulo: f.get("titulo"), redes: f.getAll("redes"), fecha: f.get("fecha"), formato: f.get("formato"),
+    medida: f.get("medida") || undefined, serie: f.get("serie") ?? undefined, carpeta: f.get("carpeta") ?? undefined,
   });
   if (!r.success) return { error: r.error.issues[0].message };
   const d = r.data;
   const fecha = new Date(`${d.fecha}T00:00:00.000Z`);
-  if (Number.isNaN(fecha.getTime()) || fecha.toISOString().slice(0, 10) !== d.fecha) {
-    return { error: "La fecha indicada no existe." };
-  }
+  if (Number.isNaN(fecha.getTime()) || fecha.toISOString().slice(0, 10) !== d.fecha) return { error: "La fecha indicada no existe." };
   if (new Set(d.redes).size !== d.redes.length) return { error: "Una red está seleccionada más de una vez." };
+  const carpeta = d.carpeta || null;
+  if (carpeta && !/^https:\/\/(drive|docs)\.google\.com\//.test(carpeta)) return { error: "La carpeta debe ser un enlace de Google Drive." };
 
   const pieza = await db.pieza.findUnique({
     where: { id: d.id },
-    select: { id: true, tipo: true, eventos: { where: { etapa: "publica", estadoNuevo: "LISTO", red: { not: null } }, select: { red: true } } },
+    include: { eventos: { where: { etapa: "publica", estadoNuevo: "LISTO", red: { not: null } }, select: { red: true } } },
   });
   if (!pieza) return { error: "No encontramos esa pieza." };
   const redes = d.redes as Red[];
-  if (!esVideo(pieza.tipo) && redes.some((red) => REDES.find((opcion) => opcion.k === red)?.soloVideo)) {
-    return { error: "YouTube Shorts solo admite video. Quita esa red o cambia el tipo de pieza." };
+  if (!esVideo(pieza.tipo) && redes.some((red) => REDES.find((o) => o.k === red)?.soloVideo)) {
+    return { error: "YouTube Shorts solo admite video. Quita esa red." };
   }
-  const publicadas = new Set(pieza.eventos.flatMap((evento) => evento.red ? [evento.red] : []));
-  if ([...publicadas].some((red) => !redes.includes(red))) {
-    return { error: "No puedes quitar una red donde ya se registró una publicación." };
-  }
+  const publicadas = new Set(pieza.eventos.flatMap((e) => (e.red ? [e.red] : [])));
+  if ([...publicadas].some((red) => !redes.includes(red))) return { error: "No puedes quitar una red donde ya se registró una publicación." };
+
+  const sp = d.serie?.match(/^(.*?)\s+(\S+)$/);
+  const serie = d.serie ? (sp?.[1] ?? d.serie) : null, parte = d.serie ? (sp?.[2] ?? null) : null;
+  const nuevo = {
+    titulo: d.titulo, fechaPublicacion: fecha, redes, formato: d.formato, carpetaDrive: carpeta, serie, parte,
+    duracionSeg: esVideo(pieza.tipo) ? d.medida ?? pieza.duracionSeg : null,
+    laminas: pieza.tipo === "CARRUSEL" ? d.medida ?? pieza.laminas : null,
+  };
+  const txt = (v: unknown) => (v == null ? null : v instanceof Date ? v.toISOString().slice(0, 10) : Array.isArray(v) ? [...v].sort().join(", ") : String(v));
+  const CAMPOS: [keyof typeof nuevo, string][] = [
+    ["titulo", "Título"], ["fechaPublicacion", "Fecha de publicación"], ["redes", "Redes"], ["formato", "Formato"],
+    ["duracionSeg", "Duración (s)"], ["laminas", "Láminas"], ["serie", "Serie"], ["parte", "Parte"], ["carpetaDrive", "Carpeta de Drive"],
+  ];
+  const cambios = CAMPOS.flatMap(([k, n]) => {
+    const antes = txt(pieza[k]), despues = txt(nuevo[k]);
+    return antes === despues ? [] : [{ piezaId: pieza.id, usuarioId: u.id, campo: n, antes, despues }];
+  });
+  if (!cambios.length) return { ok: "No había cambios que guardar." };
 
   try {
-    await db.pieza.update({ where: { id: d.id }, data: { titulo: d.titulo, fechaPublicacion: fecha, redes } });
+    await db.$transaction([db.pieza.update({ where: { id: d.id }, data: nuevo }), db.cambioPieza.createMany({ data: cambios })]);
   } catch {
     return { error: "No se pudieron guardar los cambios. Inténtalo de nuevo." };
   }
   revalidatePath("/", "layout");
-  revalidatePath(`/pieza/${d.id}`);
-  revalidatePath(`/pieza/${d.id}/editar`);
-  return { ok: "Cambios guardados." };
+  return { ok: `Cambios guardados: ${cambios.map((c) => c.campo).join(", ")}.` };
 }
 
 export async function accionPrefs(_: Res, f: FormData): Promise<Res> {

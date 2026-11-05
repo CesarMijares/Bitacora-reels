@@ -12,13 +12,14 @@ Stack: Next.js 15 (App Router) · TypeScript · Prisma 6 · MySQL · NextAuth v5
 | Nueva pieza (`/nueva`) | Agrega un video 3D, video ATOM, imagen o carrusel, con sus redes, fecha, formato y serie. Avisa si el título se parece a otra pieza. |
 | Registrar avance (`/registrar`) | Cambia el estado de una etapa. Pide enlace de Drive para «Listo», nota para «Rechazado» y no deja saltarse etapas. La publicación se registra red por red, con el enlace de cada una. |
 | Mis pendientes (`/pendientes`) | Lo que le toca a cada socio. Las tareas de edición las ven Oswaldo y Leonard hasta que uno la marca «En curso». Los guiones por aprobar los ven los tres. |
-| Ficha (`/pieza/[id]`) | Bitácora completa de la pieza y estado de la publicación en cada red. |
+| Ficha (`/pieza/[id]`) | Bitácora completa de la pieza, estado de la publicación en cada red y el historial de cambios de sus datos. |
+| Editar pieza (`/pieza/[id]/editar`) | Cambia título, fecha, redes, formato, duración o láminas, serie y carpeta de Drive. Cada campo que cambia queda en `CambioPieza` con quién y cuándo. El tipo no se edita porque de él dependen las etapas, y no se puede quitar una red donde ya se publicó. |
 | Avisos WhatsApp (`/avisos`) | Preferencias de cada socio (todos los cambios, solo lo que le toca, pausado) y el historial de mensajes. |
 | Métricas (`/metricas`) | Horas por etapa, registros por persona, publicaciones por red y piezas por tipo, calculadas desde la bitácora. |
 
 Reglas de la bitácora:
 
-- La tabla `Evento` solo admite altas. La migración crea dos triggers de MySQL que rechazan cualquier UPDATE o DELETE. Corregir un error es registrar otro evento.
+- Las tablas `Evento` y `CambioPieza` solo admiten altas. La migración crea dos triggers de MySQL que rechazan cualquier UPDATE o DELETE. Corregir un error es registrar otro evento.
 - La fecha y hora las pone MySQL y el autor sale de la sesión de Google (o del token del bot).
 - Los tres socios tienen el mismo acceso. El usuario «Claude» (rol BOT) solo puede registrar guion, video, texto y diseño por API.
 
@@ -69,8 +70,9 @@ npm run dev
 
 1. Importa el repositorio en Vercel.
 2. Carga las mismas variables de entorno en el proyecto.
-3. Comando de build: el de `package.json` (`prisma generate && next build`). Las migraciones se aplican aparte con `npm run db:migrate` apuntando a la base de producción.
+3. Vercel usa el script `vercel-build` de `package.json`: genera Prisma, aplica las migraciones pendientes (`prisma migrate deploy`) y construye. Así cada despliegue deja la base al día.
 4. El plan Hobby de Vercel es solo para uso no comercial; para el negocio corresponde Pro.
+5. La app ya pide inicio de sesión con Google. Desactiva la «Vercel Authentication» del proyecto (Settings → Deployment Protection) o usa un dominio propio; si no, Oswaldo, Leonard y la API de Claude se encuentran con el login de Vercel antes que con el de la app.
 
 ## WhatsApp
 

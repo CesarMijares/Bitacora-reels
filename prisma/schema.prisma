@@ -69,6 +69,7 @@ model User {
   eventos        Evento[]
   piezasCreadas  Pieza[]        @relation("PiezaCreador")
   notificaciones Notificacion[]
+  cambios        CambioPieza[]
 }
 
 model Pieza {
@@ -88,6 +89,7 @@ model Pieza {
   createdAt        DateTime  @default(now()) @db.DateTime(3)
 
   eventos Evento[]
+  cambios CambioPieza[]
 
   @@index([fechaPublicacion])
 }
@@ -112,6 +114,21 @@ model Evento {
 
   @@index([piezaId, etapa])
   @@index([createdAt])
+}
+
+// Historial de cambios de los datos de una pieza (título, fecha, redes...). Solo admite altas, igual que Evento.
+model CambioPieza {
+  id        Int      @id @default(autoincrement())
+  piezaId   Int
+  pieza     Pieza    @relation(fields: [piezaId], references: [id])
+  usuarioId String
+  usuario   User     @relation(fields: [usuarioId], references: [id])
+  campo     String   @db.VarChar(40)
+  antes     String?  @db.Text
+  despues   String?  @db.Text
+  createdAt DateTime @default(now()) @db.DateTime(3)
+
+  @@index([piezaId, createdAt])
 }
 
 model Notificacion {

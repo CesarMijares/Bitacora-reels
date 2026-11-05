@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 export default async function Ficha({ params }: { params: Promise<{ id: string }> }) {
   const u = await socioActual();
   const { id } = await params;
-  const p = await db.pieza.findUnique({ where: { id: Number(id) }, include: { eventos: { include: { usuario: true }, orderBy: { createdAt: "asc" } } } });
+  const p = await db.pieza.findUnique({ where: { id: Number(id) }, include: { eventos: { include: { usuario: true }, orderBy: { createdAt: "asc" } }, cambios: { include: { usuario: true }, orderBy: { createdAt: "desc" } } } });
   if (!p) notFound();
   const users = await db.user.findMany();
   const cur = actual(p), late = atrasado(p), P = publicadas(p);
@@ -25,6 +25,24 @@ export default async function Ficha({ params }: { params: Promise<{ id: string }
         </div>
         <h2>Bitácora</h2>
         <Timeline p={p} eventos={[...p.eventos].reverse()} tz={u.zonaHoraria} />
+        {p.cambios.length > 0 && (
+          <>
+            <h2 style={{ marginTop: 24 }}>Cambios en los datos</h2>
+            <ul className="timeline">
+              {p.cambios.map((c) => (
+                <li key={c.id} className="s-En-curso">
+                  <div className="when">{fmt(c.createdAt, u.zonaHoraria)}</div>
+                  <div className="rail"><i /></div>
+                  <div>
+                    <div className="ev-head">{c.campo}</div>
+                    <div className="ev-meta">{c.usuario.name}</div>
+                    <div className="ev-note">{c.antes ?? "(vacío)"} → {c.despues ?? "(vacío)"}</div>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
       </div>
       <div className="panel" style={{ minWidth: 0 }}>
         <h2>Datos de la pieza</h2>

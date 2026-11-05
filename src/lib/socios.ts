@@ -26,9 +26,11 @@ export const esSocioAutorizado = (email?: string | null) =>
 /** Crea o actualiza los socios y el bot. Se llama al iniciar sesión y desde el seed. */
 export async function sincronizarUsuarios() {
   for (const s of sociosCfg()) {
+    // El teléfono de SOCIOS solo se usa si el socio no puso uno propio en /avisos.
+    const actual = await db.user.findUnique({ where: { email: s.email }, select: { telefono: true } });
     await db.user.upsert({
       where: { email: s.email },
-      update: { name: s.nombre, area: s.area, zonaHoraria: s.zona, telefono: s.telefono, rol: "SOCIO" },
+      update: { name: s.nombre, area: s.area, zonaHoraria: s.zona, rol: "SOCIO", ...(actual?.telefono ? {} : { telefono: s.telefono }) },
       create: { email: s.email, name: s.nombre, area: s.area, zonaHoraria: s.zona, telefono: s.telefono, rol: "SOCIO" },
     });
   }
