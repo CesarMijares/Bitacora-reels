@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { ESTADO_N, ETAPAS, TIPO_N, esVideo, redN } from "@/lib/etapas";
-import { actual, atrasado, estadoEtapa, fdia, fmt, publicadas, quien, redesDe } from "@/lib/estado";
+import { actual, atrasado, cuandoPub, estadoEtapa, fdia, fmt, publicadas, quien, redesDe, registradoDespues } from "@/lib/estado";
 import { socioActual } from "@/lib/sesion";
 import { Pill, RedesChips, Timeline, cls } from "@/components/ui";
 
@@ -59,7 +59,7 @@ export default async function Ficha({ params }: { params: Promise<{ id: string }
         <h2 style={{ margin: "22px 0 4px" }}>Publicación por red</h2>
         {redesDe(p).map((k) => { const ev = P[k]; return (
           <div className="redrow" key={k}><b>{redN(k)}</b>{ev ? <Pill s="LISTO" texto="Publicado" /> : <Pill s="PENDIENTE" />}
-            <span className="ev-meta">{ev ? <>{fmt(ev.createdAt, u.zonaHoraria)} · {ev.usuario.name} · <a className="ev-link" href={ev.enlace ?? "#"} target="_blank" rel="noopener noreferrer">ver publicación</a></> : "Sin publicar"}</span></div>); })}
+            <span className="ev-meta">{ev ? <>{fmt(cuandoPub(ev), u.zonaHoraria)}{registradoDespues(ev, u.zonaHoraria) ? ` (registrado ${registradoDespues(ev, u.zonaHoraria)})` : ""} · {ev.usuario.name} · <a className="ev-link" href={ev.enlace ?? "#"} target="_blank" rel="noopener noreferrer">ver publicación</a></> : "Sin publicar"}</span></div>); })}
         {/* Trazabilidad Codex: accesos a edición y registro desde la ficha — 2026-11-03 09:13 America/Guayaquil. */}
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 18 }}>
           <Link className="btn ghost" href={`/pieza/${p.id}/editar`}>Editar pieza</Link>

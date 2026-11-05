@@ -71,6 +71,35 @@ export function atrasado(p: PiezaE, ahora = new Date()): boolean {
 
 export const ultimo = (p: PiezaE) => asc(p).pop() ?? null;
 
+/** Momento de una publicación: el que escribió el socio o, si no hay, el del registro. */
+export const cuandoPub = (e: Evento) => e.publicadoEn ?? e.createdAt;
+
+/** Si se registró más de 15 min después de publicarse, devuelve la hora del registro para mostrarla aparte. */
+export const registradoDespues = (e: Evento, tz: string) =>
+  e.publicadoEn && +e.createdAt - +e.publicadoEn > 15 * 60e3 ? fmt(e.createdAt, tz) : null;
+
+/** "2026-11-05T08:30" escrito en la zona `tz` → Date en UTC. */
+export function localAUtc(s: string, tz: string): Date | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(s);
+  if (!m) return null;
+  const supuesto = Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]);
+  const partes = Object.fromEntries(
+    new Intl.DateTimeFormat("en-US", { timeZone: tz, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" })
+      .formatToParts(new Date(supuesto)).map((x) => [x.type, x.value]),
+  );
+  const visto = Date.UTC(+partes.year, +partes.month - 1, +partes.day, +partes.hour, +partes.minute);
+  return new Date(supuesto - (visto - supuesto));
+}
+
+/** Date → "2026-11-05T08:30" en la zona `tz` (para el valor de un input datetime-local). */
+export function utcALocal(d: Date, tz: string): string {
+  const p = Object.fromEntries(
+    new Intl.DateTimeFormat("en-US", { timeZone: tz, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" })
+      .formatToParts(d).map((x) => [x.type, x.value]),
+  );
+  return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`;
+}
+
 export function fmt(d: Date, tz: string) {
   return d
     .toLocaleString("es-EC", { timeZone: tz, day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", hour12: false })

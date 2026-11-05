@@ -10,7 +10,7 @@ Stack: Next.js 15 (App Router) · TypeScript · Prisma 6 · MySQL · NextAuth v5
 | --- | --- |
 | Tablero (`/`) | Todas las piezas con sus etapas, la etapa actual, el responsable, las redes (en verde las ya publicadas) y los atrasos. Filtros por tipo, red y estado. |
 | Nueva pieza (`/nueva`) | Agrega un video 3D, video ATOM, imagen o carrusel, con sus redes, fecha, formato y serie. Avisa si el título se parece a otra pieza. |
-| Registrar avance (`/registrar`) | Cambia el estado de una etapa. Pide enlace de Drive para «Listo», nota para «Rechazado» y no deja saltarse etapas. La publicación se registra red por red, con el enlace de cada una. |
+| Registrar avance (`/registrar`) | Cambia el estado de una etapa. Pide enlace de Drive para «Listo», nota para «Rechazado» y no deja saltarse etapas. La publicación se registra red por red, con el enlace, quién publicó y la fecha y hora en que salió (puede ser anterior al registro; las dos quedan guardadas). |
 | Mis pendientes (`/pendientes`) | Lo que le toca a cada socio. Las tareas de edición las ven Oswaldo y Leonard hasta que uno la marca «En curso». Los guiones por aprobar los ven los tres. |
 | Ficha (`/pieza/[id]`) | Bitácora completa de la pieza, estado de la publicación en cada red y el historial de cambios de sus datos. |
 | Editar pieza (`/pieza/[id]/editar`) | Cambia título, fecha, redes, formato, duración o láminas, serie y carpeta de Drive. Cada campo que cambia queda en `CambioPieza` con quién y cuándo. El tipo no se edita porque de él dependen las etapas, y no se puede quitar una red donde ya se publicó. |

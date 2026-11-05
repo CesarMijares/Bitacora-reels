@@ -23,6 +23,7 @@ export async function accionRegistrar(_: Res, f: FormData): Promise<Res> {
         red: (f.get("red") as Red) || null,
         enlace: String(f.get("enlace") ?? ""),
         nota: String(f.get("nota") ?? ""),
+        publicadoEn: String(f.get("publicadoEn") ?? ""),
       },
       "WEB",
       ip,

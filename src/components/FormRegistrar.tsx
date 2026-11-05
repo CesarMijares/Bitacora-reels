@@ -14,7 +14,7 @@ const ESTADOS: [Estado, string][] = [["EN_CURSO", "En curso"], ["EN_REVISION", "
 const cls = (s: string) => "s-" + s.replace(/ /g, "-");
 const NOMBRE: Record<Estado, string> = { PENDIENTE: "Pendiente", EN_CURSO: "En curso", EN_REVISION: "En revisión", LISTO: "Listo", RECHAZADO: "Rechazado" };
 
-export function FormRegistrar({ piezas, inicial }: { piezas: PiezaForm[]; inicial: number }) {
+export function FormRegistrar({ piezas, inicial, ahora, zona }: { piezas: PiezaForm[]; inicial: number; ahora: string; zona: string }) {
   const [res, action, pending] = useActionState<Res, FormData>(accionRegistrar, null);
   const [pid, setPid] = useState(inicial);
   const p = useMemo(() => piezas.find((x) => x.id === pid) ?? piezas[0], [piezas, pid]);
@@ -42,6 +42,11 @@ export function FormRegistrar({ piezas, inicial }: { piezas: PiezaForm[]; inicia
               {p.faltan.length ? p.faltan.map((r) => <option key={r.k} value={r.k}>{r.n}</option>) : <option value="">Ya se publicó en todas las redes</option>}
             </select>
             <span className="hint">{p.yaPublicada ? `Ya publicada en: ${p.yaPublicada}` : "Todavía no se publicó en ninguna red."}</span></div>
+        ) : null}
+        {pub ? (
+          <div className="field"><label htmlFor="f-cuando">Fecha y hora en que se publicó ({zona})</label>
+            <input id="f-cuando" name="publicadoEn" type="datetime-local" defaultValue={ahora} max={ahora} required disabled={!p.faltan.length} />
+            <span className="hint">Si la publicaste antes, cambia la hora. La hora en que la registras se guarda aparte.</span></div>
         ) : (
           <div className="field"><span className="lbl" id="lbl-estado">Nuevo estado</span>
             <div className="states" role="radiogroup" aria-labelledby="lbl-estado">

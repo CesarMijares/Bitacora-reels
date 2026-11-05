@@ -1,10 +1,14 @@
 import type { Estado, Red, User } from "@prisma/client";
 import { db } from "./db";
 import { BOT_PUEDE, ESTADO_N, ETAPAS, TIPO_N, redN } from "./etapas";
-import { estadoEtapa, fmt, miembros, nombreGrupo, publicadas, redesDe, type PiezaE } from "./estado";
+import { cuandoPub, estadoEtapa, fmt, localAUtc, miembros, nombreGrupo, publicadas, redesDe, type PiezaE } from "./estado";
 import { enviarWhatsApp } from "./whatsapp";
 
-export type Entrada = { piezaId: number; etapa: string; estado?: Estado; red?: Red | null; enlace?: string; nota?: string };
+export type Entrada = {
+  piezaId: number; etapa: string; estado?: Estado; red?: Red | null; enlace?: string; nota?: string;
+  /** Solo publicaciones: fecha y hora en que salió en la red, "AAAA-MM-DDTHH:MM" en la zona horaria del socio. */
+  publicadoEn?: string;
+};
 
 const cargar = (id: number) =>
   db.pieza.findUnique({ where: { id }, include: { eventos: { include: { usuario: true }, orderBy: { createdAt: "asc" } } } });
@@ -22,6 +26,7 @@ export async function registrarAvance(u: User, x: Entrada, origen: "WEB" | "API"
   const nuevo: Estado = pub ? "LISTO" : (x.estado as Estado);
   const enlace = (x.enlace ?? "").trim(), nota = (x.nota ?? "").trim();
   const { s: antes } = estadoEtapa(p, et.k);
+  let publicadoEn: Date | null = null;
 
   if (!nuevo || nuevo === "PENDIENTE") throw new Error("Elige el nuevo estado.");
   if (!pub && nuevo === antes) throw new Error(`La etapa ya está en «${ESTADO_N[antes]}».`);
@@ -29,6 +34,12 @@ export async function registrarAvance(u: User, x: Entrada, origen: "WEB" | "API"
     if (!x.red || !redesDe(p).includes(x.red)) throw new Error("Elige una de las redes de esta pieza.");
     if (publicadas(p)[x.red]) throw new Error(`Ya está registrada la publicación en ${redN(x.red)}.`);
     if (!/^https:\/\//.test(enlace)) throw new Error(`Pega el enlace de la publicación en ${redN(x.red)}.`);
+    if (x.publicadoEn) {
+      publicadoEn = localAUtc(x.publicadoEn, u.zonaHoraria);
+      if (!publicadoEn) throw new Error("La fecha y hora de publicación no es válida.");
+      if (+publicadoEn > Date.now() + 5 * 60e3) throw new Error("La fecha de publicación no puede estar en el futuro.");
+      if (+publicadoEn < Date.now() - 90 * 864e5) throw new Error("La fecha de publicación tiene más de 90 días. Revísala.");
+    } else publicadoEn = new Date();
   } else if (nuevo === "LISTO" && !/^https:\/\/(drive|docs)\.google\.com\//.test(enlace)) {
     throw new Error("Para marcar «Listo» pega el enlace de Drive donde está el entregable.");
   }
@@ -39,7 +50,7 @@ export async function registrarAvance(u: User, x: Entrada, origen: "WEB" | "API"
   const ev = await db.evento.create({
     data: {
       piezaId: p.id, etapa: et.k, red: pub ? x.red : null, usuarioId: u.id,
-      estadoAnterior: antes, estadoNuevo: nuevo, nota: nota || null, enlace: enlace || null, origen, ip: ip ?? null,
+      estadoAnterior: antes, estadoNuevo: nuevo, nota: nota || null, enlace: enlace || null, origen, ip: ip ?? null, publicadoEn,
     },
     include: { usuario: true },
   });
@@ -72,7 +83,7 @@ async function notificar(p: PiezaE, eventoId: number) {
     const revision = ev.estadoNuevo === "EN_REVISION", rech = ev.estadoNuevo === "RECHAZADO";
     if (s.avisoModo === "TURNO" && !leToca && !revision && !rech) continue;
     const linea = ev.red
-      ? `Publicado en ${redN(ev.red)} (${Object.keys(publicadas(p)).length} de ${redesDe(p).length} redes)`
+      ? `Publicado en ${redN(ev.red)} el ${fmt(cuandoPub(ev), s.zonaHoraria)} (${Object.keys(publicadas(p)).length} de ${redesDe(p).length} redes)`
       : `${et.n}: ${ESTADO_N[ev.estadoAnterior]} → ${ESTADO_N[ev.estadoNuevo]}`;
     const extra = rech && ev.nota ? `\nMotivo: ${ev.nota}`
       : sig ? `\nSigue: ${sig.n} (${leToca ? "te toca a ti" : nombreGrupo(sig.grupo, users)})`

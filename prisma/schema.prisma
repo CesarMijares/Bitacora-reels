@@ -108,6 +108,7 @@ model Evento {
   enlace         String?  @db.VarChar(500)
   origen         Origen   @default(WEB)
   ip             String?  @db.VarChar(64)
+  publicadoEn    DateTime? @db.DateTime(3) // solo publicaciones: cuándo salió en la red (createdAt = cuándo se registró)
   createdAt      DateTime @default(now()) @db.DateTime(3)
 
   notificaciones Notificacion[]
