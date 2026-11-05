@@ -14,6 +14,28 @@ export function publicadas(p: PiezaE): Partial<Record<Red, EventoU>> {
   return m;
 }
 
+/** Publicación vigente en cada red: la original (quién y cuándo) más las correcciones posteriores (enlace u hora). */
+export type PubInfo = { orig: EventoU; ultimo: EventoU; enlace: string; cuando: Date; correcciones: EventoU[] };
+export function pubInfo(p: PiezaE): Partial<Record<Red, PubInfo>> {
+  const m: Partial<Record<Red, PubInfo>> = {};
+  for (const e of asc(p)) {
+    if (e.etapa !== "publica" || !e.red || e.estadoNuevo !== "LISTO") continue;
+    const i = m[e.red];
+    if (!i) m[e.red] = { orig: e, ultimo: e, enlace: e.enlace ?? "", cuando: cuandoPub(e), correcciones: [] };
+    else {
+      i.correcciones.push(e); i.ultimo = e;
+      if (e.enlace) i.enlace = e.enlace;
+      if (e.publicadoEn) i.cuando = e.publicadoEn;
+    }
+  }
+  return m;
+}
+
+/** Un evento de publicación es corrección si antes ya había una publicación en esa misma red. */
+export const esCorreccion = (p: PiezaE, ev: Evento) =>
+  ev.etapa === "publica" && !!ev.red &&
+  p.eventos.some((e) => e.etapa === "publica" && e.red === ev.red && e.estadoNuevo === "LISTO" && +e.createdAt < +ev.createdAt);
+
 export function estadoEtapa(p: PiezaE, k: string): { s: Estado; last: EventoU | null } {
   let s: Estado = "PENDIENTE";
   let last: EventoU | null = null;

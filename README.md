@@ -13,6 +13,7 @@ Stack: Next.js 15 (App Router) · TypeScript · Prisma 6 · MySQL · NextAuth v5
 | Registrar avance (`/registrar`) | Cambia el estado de una etapa. Pide enlace de Drive para «Listo», nota para «Rechazado» y no deja saltarse etapas. La publicación se registra red por red, con el enlace, quién publicó y la fecha y hora en que salió (puede ser anterior al registro; las dos quedan guardadas). |
 | Mis pendientes (`/pendientes`) | Lo que le toca a cada socio. Las tareas de edición las ven Oswaldo y Leonard hasta que uno la marca «En curso». Los guiones por aprobar los ven los tres. |
 | Ficha (`/pieza/[id]`) | Bitácora completa de la pieza, estado de la publicación en cada red y el historial de cambios de sus datos. |
+| Corregir publicación (`/pieza/[id]/corregir`) | Si se pegó mal el enlace o la hora de una publicación, se corrige desde la ficha. No borra nada: agrega un registro con quién corrigió, cuándo y por qué, y la ficha muestra el enlace vigente. |
 | Editar pieza (`/pieza/[id]/editar`) | Cambia título, fecha, redes, formato, duración o láminas, serie y carpeta de Drive. Cada campo que cambia queda en `CambioPieza` con quién y cuándo. El tipo no se edita porque de él dependen las etapas, y no se puede quitar una red donde ya se publicó. |
 | Avisos WhatsApp (`/avisos`) | Preferencias de cada socio (todos los cambios, solo lo que le toca, pausado) y el historial de mensajes. |
 | Métricas (`/metricas`) | Horas por etapa, registros por persona, publicaciones por red y piezas por tipo, calculadas desde la bitácora. |

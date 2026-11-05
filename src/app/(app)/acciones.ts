@@ -4,7 +4,7 @@ import { headers } from "next/headers";
 import { z } from "zod";
 import type { AvisoModo, Estado, Red, TipoPieza } from "@prisma/client";
 import { db } from "@/lib/db";
-import { registrarAvance } from "@/lib/registrar";
+import { corregirPublicacion, registrarAvance } from "@/lib/registrar";
 import { socioActual } from "@/lib/sesion";
 import { REDES, esVideo } from "@/lib/etapas";
 
@@ -160,4 +160,23 @@ export async function accionTelefonoSocio(_: Res, f: FormData): Promise<Res> {
   await db.user.update({ where: { id }, data: { telefono: tel } });
   revalidatePath("/avisos");
   return { ok: `WhatsApp de ${s.name} actualizado.` };
+}
+
+/** Corrige el enlace o la hora de una publicación ya registrada (agrega un evento; no borra el anterior). */
+export async function accionCorregirPub(_: Res, f: FormData): Promise<Res> {
+  const u = await socioActual();
+  try {
+    const ip = (await headers()).get("x-forwarded-for")?.split(",")[0] ?? undefined;
+    const r = await corregirPublicacion(u, {
+      piezaId: Number(f.get("pieza")),
+      red: String(f.get("red") ?? "") as Red,
+      enlace: String(f.get("enlace") ?? ""),
+      publicadoEn: String(f.get("publicadoEn") ?? ""),
+      nota: String(f.get("nota") ?? ""),
+    }, ip);
+    revalidatePath("/", "layout");
+    return { ok: r.mensaje };
+  } catch (e) {
+    return { error: (e as Error).message };
+  }
 }

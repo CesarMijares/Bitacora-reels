@@ -1,6 +1,6 @@
 import type { Estado } from "@prisma/client";
 import { ESTADO_N, ETAPAS, REDES, redN } from "@/lib/etapas";
-import { cuandoPub, fmt, publicadas, redesDe, type EventoU, type PiezaE } from "@/lib/estado";
+import { cuandoPub, esCorreccion, fmt, publicadas, redesDe, type EventoU, type PiezaE } from "@/lib/estado";
 
 export const cls = (s: Estado) => "s-" + ESTADO_N[s].replace(/ /g, "-");
 
@@ -35,7 +35,7 @@ export function Timeline({ p, eventos, tz }: { p: PiezaE; eventos: EventoU[]; tz
             <div className="when">{fmt(ev.createdAt, tz)}</div>
             <div className="rail"><i /></div>
             <div>
-              <div className="ev-head">{ev.red ? `Publicado en ${redN(ev.red)} el ${fmt(cuandoPub(ev), tz)}` : `${et?.n ?? ev.etapa}: ${ESTADO_N[ev.estadoAnterior]} → ${ESTADO_N[ev.estadoNuevo]}`}</div>
+              <div className="ev-head">{ev.red ? (esCorreccion(p, ev) ? `Corrección en ${redN(ev.red)}${ev.publicadoEn ? ` · nueva hora ${fmt(ev.publicadoEn, tz)}` : ""}` : `Publicado en ${redN(ev.red)} el ${fmt(cuandoPub(ev), tz)}`) : `${et?.n ?? ev.etapa}: ${ESTADO_N[ev.estadoAnterior]} → ${ESTADO_N[ev.estadoNuevo]}`}</div>
               <div className="ev-meta">{ev.usuario.name}{ev.origen === "API" ? " · por API" : ""}</div>
               {ev.nota && <div className="ev-note">{ev.nota}</div>}
               {ev.enlace && <a className="ev-link" href={ev.enlace} target="_blank" rel="noopener noreferrer">{ev.enlace.replace("https://", "")}</a>}

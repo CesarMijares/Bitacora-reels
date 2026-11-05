@@ -1,7 +1,7 @@
 import type { Estado, Red, User } from "@prisma/client";
 import { db } from "./db";
 import { BOT_PUEDE, ESTADO_N, ETAPAS, TIPO_N, redN } from "./etapas";
-import { cuandoPub, estadoEtapa, fmt, localAUtc, miembros, nombreGrupo, publicadas, redesDe, type PiezaE } from "./estado";
+import { cuandoPub, esCorreccion, estadoEtapa, fmt, localAUtc, miembros, nombreGrupo, pubInfo, publicadas, redesDe, type PiezaE } from "./estado";
 import { enviarWhatsApp } from "./whatsapp";
 
 export type Entrada = {
@@ -34,12 +34,7 @@ export async function registrarAvance(u: User, x: Entrada, origen: "WEB" | "API"
     if (!x.red || !redesDe(p).includes(x.red)) throw new Error("Elige una de las redes de esta pieza.");
     if (publicadas(p)[x.red]) throw new Error(`Ya está registrada la publicación en ${redN(x.red)}.`);
     if (!/^https:\/\//.test(enlace)) throw new Error(`Pega el enlace de la publicación en ${redN(x.red)}.`);
-    if (x.publicadoEn) {
-      publicadoEn = localAUtc(x.publicadoEn, u.zonaHoraria);
-      if (!publicadoEn) throw new Error("La fecha y hora de publicación no es válida.");
-      if (+publicadoEn > Date.now() + 5 * 60e3) throw new Error("La fecha de publicación no puede estar en el futuro.");
-      if (+publicadoEn < Date.now() - 90 * 864e5) throw new Error("La fecha de publicación tiene más de 90 días. Revísala.");
-    } else publicadoEn = new Date();
+    publicadoEn = x.publicadoEn ? fechaPub(x.publicadoEn, u.zonaHoraria) : new Date();
   } else if (nuevo === "LISTO" && !/^https:\/\/(drive|docs)\.google\.com\//.test(enlace)) {
     throw new Error("Para marcar «Listo» pega el enlace de Drive donde está el entregable.");
   }
@@ -65,6 +60,44 @@ export async function registrarAvance(u: User, x: Entrada, origen: "WEB" | "API"
   return { mensaje: `${base} WhatsApp a ${avisos} socio${avisos === 1 ? "" : "s"}.`, eventoId: ev.id };
 }
 
+/** Convierte y valida la fecha y hora de publicación escrita por el socio. */
+function fechaPub(s: string, tz: string): Date {
+  const d = localAUtc(s, tz);
+  if (!d) throw new Error("La fecha y hora de publicación no es válida.");
+  if (+d > Date.now() + 5 * 60e3) throw new Error("La fecha de publicación no puede estar en el futuro.");
+  if (+d < Date.now() - 90 * 864e5) throw new Error("La fecha de publicación tiene más de 90 días. Revísala.");
+  return d;
+}
+
+export type Correccion = { piezaId: number; red: Red; enlace: string; publicadoEn?: string; nota: string };
+
+/**
+ * Corrige el enlace o la hora de una publicación ya registrada. No borra nada: agrega un evento nuevo
+ * (la bitácora solo admite altas) y la ficha muestra el último enlace con el historial de correcciones.
+ */
+export async function corregirPublicacion(u: User, x: Correccion, ip?: string) {
+  const p = await cargar(x.piezaId);
+  if (!p) throw new Error("La pieza no existe.");
+  const info = pubInfo(p)[x.red];
+  if (!info) throw new Error(`Todavía no hay una publicación registrada en ${redN(x.red)}.`);
+  const enlace = (x.enlace ?? "").trim(), nota = (x.nota ?? "").trim();
+  if (!/^https:\/\//.test(enlace)) throw new Error("Pega el enlace correcto (empieza con https://).");
+  const publicadoEn = x.publicadoEn ? fechaPub(x.publicadoEn, u.zonaHoraria) : null;
+  const cambiaHora = !!publicadoEn && Math.abs(+publicadoEn - +info.cuando) >= 60e3;
+  if (enlace === info.enlace && !cambiaHora) throw new Error("No cambiaste nada: el enlace y la hora son los mismos.");
+  if (nota.length < 5) throw new Error("Escribe en la nota por qué se corrige.");
+
+  const ev = await db.evento.create({
+    data: {
+      piezaId: p.id, etapa: "publica", red: x.red, usuarioId: u.id, estadoAnterior: "LISTO", estadoNuevo: "LISTO",
+      enlace, nota, origen: "WEB", ip: ip ?? null, publicadoEn: cambiaHora ? publicadoEn : null,
+    },
+  });
+  const avisos = await notificar((await cargar(p.id))!, ev.id);
+  const que = [enlace !== info.enlace && "el enlace", cambiaHora && "la hora"].filter(Boolean).join(" y ");
+  return { mensaje: `Corregido ${que} de ${redN(x.red)}. WhatsApp a ${avisos} socio${avisos === 1 ? "" : "s"}.` };
+}
+
 /** Crea y envía los avisos de un evento según las preferencias de cada socio. Devuelve cuántos se generaron. */
 async function notificar(p: PiezaE, eventoId: number) {
   const ev = p.eventos.find((e) => e.id === eventoId)!;
@@ -82,7 +115,10 @@ async function notificar(p: PiezaE, eventoId: number) {
     const leToca = !!sig && miembros(sig.grupo, users).some((m) => m.id === s.id);
     const revision = ev.estadoNuevo === "EN_REVISION", rech = ev.estadoNuevo === "RECHAZADO";
     if (s.avisoModo === "TURNO" && !leToca && !revision && !rech) continue;
-    const linea = ev.red
+    const correccion = esCorreccion(p, ev);
+    const linea = correccion
+      ? `Corregida la publicación en ${redN(ev.red!)}: ${ev.nota ?? ""}`
+      : ev.red
       ? `Publicado en ${redN(ev.red)} el ${fmt(cuandoPub(ev), s.zonaHoraria)} (${Object.keys(publicadas(p)).length} de ${redesDe(p).length} redes)`
       : `${et.n}: ${ESTADO_N[ev.estadoAnterior]} → ${ESTADO_N[ev.estadoNuevo]}`;
     const extra = rech && ev.nota ? `\nMotivo: ${ev.nota}`

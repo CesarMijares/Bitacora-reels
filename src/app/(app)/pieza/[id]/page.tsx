@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { ESTADO_N, ETAPAS, TIPO_N, esVideo, redN } from "@/lib/etapas";
-import { actual, atrasado, cuandoPub, estadoEtapa, fdia, fmt, publicadas, quien, redesDe, registradoDespues } from "@/lib/estado";
+import { actual, atrasado, estadoEtapa, fdia, fmt, pubInfo, quien, redesDe, registradoDespues } from "@/lib/estado";
 import { socioActual } from "@/lib/sesion";
 import { Pill, RedesChips, Timeline, cls } from "@/components/ui";
 
@@ -14,7 +14,7 @@ export default async function Ficha({ params }: { params: Promise<{ id: string }
   const p = await db.pieza.findUnique({ where: { id: Number(id) }, include: { eventos: { include: { usuario: true }, orderBy: { createdAt: "asc" } }, cambios: { include: { usuario: true }, orderBy: { createdAt: "desc" } } } });
   if (!p) notFound();
   const users = await db.user.findMany();
-  const cur = actual(p), late = atrasado(p), P = publicadas(p);
+  const cur = actual(p), late = atrasado(p), I = pubInfo(p);
   const medida = esVideo(p.tipo) ? `${p.duracionSeg} s` : p.tipo === "CARRUSEL" ? `${p.laminas} láminas` : "1 imagen";
   return (
     <section className="grid2">
@@ -57,9 +57,11 @@ export default async function Ficha({ params }: { params: Promise<{ id: string }
           <dt>Carpeta</dt><dd>{p.carpetaDrive ? <a className="ev-link" href={p.carpetaDrive} target="_blank" rel="noopener noreferrer">Abrir en Drive</a> : "Sin carpeta aún"}</dd>
         </dl>
         <h2 style={{ margin: "22px 0 4px" }}>Publicación por red</h2>
-        {redesDe(p).map((k) => { const ev = P[k]; return (
-          <div className="redrow" key={k}><b>{redN(k)}</b>{ev ? <Pill s="LISTO" texto="Publicado" /> : <Pill s="PENDIENTE" />}
-            <span className="ev-meta">{ev ? <>{fmt(cuandoPub(ev), u.zonaHoraria)}{registradoDespues(ev, u.zonaHoraria) ? ` (registrado ${registradoDespues(ev, u.zonaHoraria)})` : ""} · {ev.usuario.name} · <a className="ev-link" href={ev.enlace ?? "#"} target="_blank" rel="noopener noreferrer">ver publicación</a></> : "Sin publicar"}</span></div>); })}
+        {redesDe(p).map((k) => { const i = I[k]; const reg = i && !i.correcciones.length ? registradoDespues(i.orig, u.zonaHoraria) : null; return (
+          <div className="redrow" key={k}><b>{redN(k)}</b>{i ? <Pill s="LISTO" texto="Publicado" /> : <Pill s="PENDIENTE" />}
+            <span className="ev-meta">{i ? <>{fmt(i.cuando, u.zonaHoraria)}{reg ? ` (registrado ${reg})` : ""} · {i.orig.usuario.name} · <a className="ev-link" href={i.enlace || "#"} target="_blank" rel="noopener noreferrer">ver publicación</a>
+              {i.correcciones.length > 0 && <> · corregido por {i.ultimo.usuario.name}, {fmt(i.ultimo.createdAt, u.zonaHoraria)}</>}
+              {" · "}<Link className="ev-link" href={`/pieza/${p.id}/corregir?red=${k}`}>corregir</Link></> : "Sin publicar"}</span></div>); })}
         {/* Trazabilidad Codex: accesos a edición y registro desde la ficha — 2026-11-03 09:13 America/Guayaquil. */}
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 18 }}>
           <Link className="btn ghost" href={`/pieza/${p.id}/editar`}>Editar pieza</Link>

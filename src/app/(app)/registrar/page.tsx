@@ -1,6 +1,6 @@
 import { db } from "@/lib/db";
 import { ESTADO_N, ETAPAS, TIPO_N, redN } from "@/lib/etapas";
-import { actual, cuandoPub, estadoEtapa, fdia, fmt, nombreGrupo, publicadas, redesDe, tzNombre, utcALocal } from "@/lib/estado";
+import { actual, cuandoPub, esCorreccion, estadoEtapa, fdia, fmt, nombreGrupo, pubInfo, publicadas, redesDe, tzNombre, utcALocal } from "@/lib/estado";
 import { piezasConEventos, socioActual } from "@/lib/sesion";
 import { FormRegistrar, type PiezaForm } from "@/components/FormRegistrar";
 
@@ -21,10 +21,10 @@ export default async function Registrar({ searchParams }: { searchParams: Promis
         return { k: et.k, n: et.n, s, sN: ESTADO_N[s], quien: nombreGrupo(et.grupo, users), last: last ? `${last.usuario.name}, ${fmt(last.createdAt, u.zonaHoraria)}` : "" };
       }),
       faltan: redesDe(p).filter((r) => !P[r]).map((r) => ({ k: r, n: redN(r) })),
-      yaPublicada: Object.values(P).map((ev) => `${redN(ev!.red!)} (${ev!.usuario.name}, ${fmt(cuandoPub(ev!), u.zonaHoraria)})`).join(" · "),
+      yaPublicada: Object.values(pubInfo(p)).map((i) => `${redN(i!.orig.red!)} (${i!.orig.usuario.name}, ${fmt(i!.cuando, u.zonaHoraria)})`).join(" · "),
       ultimos: [...p.eventos].reverse().slice(0, 6).map((ev) => ({
         id: ev.id, when: fmt(ev.createdAt, u.zonaHoraria), s: ev.estadoNuevo,
-        head: ev.red ? `Publicado en ${redN(ev.red)} el ${fmt(cuandoPub(ev), u.zonaHoraria)}` : `${ETAPAS[p.tipo].find((x) => x.k === ev.etapa)?.n}: ${ESTADO_N[ev.estadoAnterior]} → ${ESTADO_N[ev.estadoNuevo]}`,
+        head: ev.red ? (esCorreccion(p, ev) ? `Corrección en ${redN(ev.red)}` : `Publicado en ${redN(ev.red)} el ${fmt(cuandoPub(ev), u.zonaHoraria)}`) : `${ETAPAS[p.tipo].find((x) => x.k === ev.etapa)?.n}: ${ESTADO_N[ev.estadoAnterior]} → ${ESTADO_N[ev.estadoNuevo]}`,
         meta: `${ev.usuario.name}${ev.origen === "API" ? " · por API" : ""}`, nota: ev.nota ?? "", enlace: ev.enlace ?? "",
       })),
     };
