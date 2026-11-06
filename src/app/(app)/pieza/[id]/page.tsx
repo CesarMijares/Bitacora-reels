@@ -6,6 +6,8 @@ import { actual, atrasado, estadoEtapa, fdia, fmt, porAprobar, pubInfo, quien, r
 import { socioActual } from "@/lib/sesion";
 import { Entregable, Pill, RedesChips, Timeline, cls } from "@/components/ui";
 import { FormAprobar } from "@/components/FormAprobar";
+import { FormTextos } from "@/components/FormTextos";
+import { textoPara } from "@/lib/publicar";
 
 export const dynamic = "force-dynamic";
 
@@ -73,6 +75,33 @@ export default async function Ficha({ params }: { params: Promise<{ id: string }
             <span className="ev-meta">{i ? <>{fmt(i.cuando, u.zonaHoraria)}{reg ? ` (registrado ${reg})` : ""} · {i.orig.usuario.name} · <a className="ev-link" href={i.enlace || "#"} target="_blank" rel="noopener noreferrer">ver publicación</a>
               {i.correcciones.length > 0 && <> · corregido por {i.ultimo.usuario.name}, {fmt(i.ultimo.createdAt, u.zonaHoraria)}</>}
               {" · "}<Link className="ev-link" href={`/pieza/${p.id}/corregir?red=${k}`}>corregir</Link></> : "Sin publicar"}</span></div>); })}
+        {esVideo(p.tipo) && (() => {
+          const tt = redesDe(p).includes("TIKTOK") && !I.TIKTOK && estadoEtapa(p, "video").s === "LISTO";
+          const final = [...p.eventos].reverse().find((e) => e.etapa === "video" && e.enlace)?.enlace;
+          const t = (red: Parameters<typeof textoPara>[1]) => textoPara(p, red);
+          return (
+            <>
+              {tt && final && (
+                <div style={{ border: "1px solid var(--line)", borderRadius: 10, padding: 14, margin: "18px 0" }}>
+                  <h2 style={{ marginTop: 0 }}>Kit para subir a TikTok</h2>
+                  <p className="ev-meta" style={{ marginTop: 0 }}>1. Abre el video y guárdalo en el celular. 2. Súbelo en TikTok con este texto. 3. Registra el enlace en «Registrar avance» → Publicación → TikTok.</p>
+                  <p><a className="ev-link" href={final} target="_blank" rel="noopener noreferrer">Abrir video final (MP4)</a></p>
+                  <label className="lbl" htmlFor="kit-tt">Texto para TikTok</label>
+                  <textarea id="kit-tt" readOnly rows={4} defaultValue={t("TIKTOK").descripcion} style={{ width: "100%" }} />
+                </div>
+              )}
+              <details style={{ margin: "18px 0" }}>
+                <summary style={{ cursor: "pointer", fontWeight: 600 }}>Textos para publicar</summary>
+                <div style={{ marginTop: 12 }}>
+                  <FormTextos piezaId={p.id} redes={redesDe(p)} t={{
+                    INSTAGRAM: t("INSTAGRAM").descripcion, FACEBOOK: t("FACEBOOK").descripcion, TIKTOK: t("TIKTOK").descripcion,
+                    YT_TITULO: t("YOUTUBE").titulo, YT_DESC: t("YOUTUBE").descripcion.replace(/\n\n#Shorts$/, ""),
+                  }} />
+                </div>
+              </details>
+            </>
+          );
+        })()}
         {/* Trazabilidad Codex: accesos a edición y registro desde la ficha — 2026-11-03 09:13 America/Guayaquil. */}
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 18 }}>
           <Link className="btn ghost" href={`/pieza/${p.id}/editar`}>Editar pieza</Link>

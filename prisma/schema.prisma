@@ -43,6 +43,13 @@ enum Origen {
   API
 }
 
+enum EstadoPub {
+  PROCESANDO
+  PUBLICADO
+  ERROR
+  MANUAL
+}
+
 enum AvisoModo {
   TODOS
   TURNO
@@ -84,12 +91,15 @@ model Pieza {
   serie            String?   @db.VarChar(80)
   parte            String?   @db.VarChar(20)
   carpetaDrive     String?   @db.VarChar(500)
+  // Textos de publicación por red: { INSTAGRAM, FACEBOOK, TIKTOK: "texto", YOUTUBE: { titulo, descripcion } }
+  textos           Json?
   creadoPorId      String
   creadoPor        User      @relation("PiezaCreador", fields: [creadoPorId], references: [id])
   createdAt        DateTime  @default(now()) @db.DateTime(3)
 
-  eventos Evento[]
-  cambios CambioPieza[]
+  eventos        Evento[]
+  cambios        CambioPieza[]
+  publicaciones  PublicacionRed[]
 
   @@index([fechaPublicacion])
 }
@@ -145,6 +155,31 @@ model Notificacion {
   createdAt   DateTime @default(now()) @db.DateTime(3)
 
   @@index([usuarioId, createdAt])
+}
+
+// Publicación automática: estado de cada pieza en cada red (contenedor de Instagram, video de Facebook, etc.).
+model PublicacionRed {
+  id        Int       @id @default(autoincrement())
+  piezaId   Int
+  pieza     Pieza     @relation(fields: [piezaId], references: [id])
+  red       Red
+  estado    EstadoPub
+  externoId String?   @db.VarChar(120)
+  enlace    String?   @db.VarChar(500)
+  error     String?   @db.Text
+  intentos  Int       @default(1)
+  createdAt DateTime  @default(now()) @db.DateTime(3)
+  updatedAt DateTime  @updatedAt @db.DateTime(3)
+
+  @@unique([piezaId, red])
+}
+
+// Credenciales que la app obtiene sola (por ejemplo, el permiso de YouTube del canal).
+model Credencial {
+  clave       String   @id @db.VarChar(60)
+  valor       String   @db.Text
+  detalle     String?  @db.VarChar(200)
+  actualizado DateTime @updatedAt @db.DateTime(3)
 }
 
 // Tablas de NextAuth (adaptador de Prisma)

@@ -223,3 +223,23 @@ export async function accionAprobarIdeas(_: Res, f: FormData): Promise<Res> {
     ? { error: `Aprobaste ${ok}. No se pudieron aprobar ${errores.length}: ${errores.join(" · ")}` }
     : { ok: `Aprobaste ${ok} idea${ok === 1 ? "" : "s"}. Claude empieza los guiones por orden de fecha.` };
 }
+
+/** Textos de publicación por red (los que usa la publicación automática y el kit de TikTok). */
+export async function accionTextos(_: Res, f: FormData): Promise<Res> {
+  const u = await socioActual();
+  const id = Number(f.get("pieza"));
+  const p = await db.pieza.findUnique({ where: { id } });
+  if (!p) return { error: "La pieza no existe." };
+  const v = (k: string) => String(f.get(k) ?? "").trim();
+  const textos = {
+    INSTAGRAM: v("INSTAGRAM"), FACEBOOK: v("FACEBOOK"), TIKTOK: v("TIKTOK"),
+    YOUTUBE: { titulo: v("YT_TITULO").slice(0, 100), descripcion: v("YT_DESC") },
+  };
+  if (textos.INSTAGRAM.length > 2200 || textos.TIKTOK.length > 2200) return { error: "Instagram y TikTok aceptan hasta 2.200 caracteres." };
+  await db.$transaction([
+    db.pieza.update({ where: { id }, data: { textos } }),
+    db.cambioPieza.create({ data: { piezaId: id, usuarioId: u.id, campo: "Textos de publicación", antes: p.textos ? "(anteriores)" : null, despues: "editados" } }),
+  ]);
+  revalidatePath(`/pieza/${id}`);
+  return { ok: "Textos guardados." };
+}

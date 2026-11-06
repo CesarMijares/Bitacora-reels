@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { botDesdeToken, json } from "@/lib/api";
 import { db } from "@/lib/db";
 import { ESTADO_N, ETAPAS, TIPO_N } from "@/lib/etapas";
@@ -26,4 +27,30 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
       por: e.usuario.name, rol: e.usuario.rol, origen: e.origen, fecha: e.createdAt.toISOString(),
     })),
   });
+}
+
+const Textos = z.object({
+  textos: z.object({
+    INSTAGRAM: z.string().max(2200).optional(),
+    FACEBOOK: z.string().max(5000).optional(),
+    TIKTOK: z.string().max(2200).optional(),
+    LINKEDIN: z.string().max(3000).optional(),
+    YOUTUBE: z.object({ titulo: z.string().max(100), descripcion: z.string().max(4900) }).optional(),
+  }),
+});
+
+/** Claude guarda los textos de publicación de cada red (de la skill publicar-reel). Los socios los pueden editar en la ficha. */
+export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
+  const bot = await botDesdeToken(req);
+  if (!bot) return json({ error: "Token no válido." }, 401);
+  const id = Number((await params).id);
+  const b = Textos.safeParse(await req.json().catch(() => null));
+  if (!b.success) return json({ error: b.error.issues[0].message }, 400);
+  const p = await db.pieza.findUnique({ where: { id } });
+  if (!p) return json({ error: "La pieza no existe." }, 404);
+  await db.$transaction([
+    db.pieza.update({ where: { id }, data: { textos: b.data.textos } }),
+    db.cambioPieza.create({ data: { piezaId: id, usuarioId: bot.id, campo: "Textos de publicación", antes: p.textos ? "(anteriores)" : null, despues: Object.keys(b.data.textos).join(", ") } }),
+  ]);
+  return json({ ok: true });
 }

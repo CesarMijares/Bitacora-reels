@@ -8,6 +8,7 @@ const LINKS = [
   ["/aprobar", "Por aprobar"],
   ["/registrar", "Registrar avance"],
   ["/pendientes", "Mis pendientes"],
+  ["/publicacion", "Publicación"],
   ["/avisos", "Avisos WhatsApp"],
   ["/metricas", "Métricas"],
 ] as const;

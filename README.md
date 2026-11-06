@@ -16,6 +16,7 @@ Stack: Next.js 15 (App Router) · TypeScript · Prisma 6 · MySQL · NextAuth v5
 | Ficha (`/pieza/[id]`) | Bitácora completa de la pieza, estado de la publicación en cada red y el historial de cambios de sus datos. |
 | Corregir publicación (`/pieza/[id]/corregir`) | Si se pegó mal el enlace o la hora de una publicación, se corrige desde la ficha. No borra nada: agrega un registro con quién corrigió, cuándo y por qué, y la ficha muestra el enlace vigente. |
 | Editar pieza (`/pieza/[id]/editar`) | Cambia título, fecha, redes, formato, duración o láminas, serie y carpeta de Drive. Cada campo que cambia queda en `CambioPieza` con quién y cuándo. El tipo no se edita porque de él dependen las etapas, y no se puede quitar una red donde ya se publicó. |
+| Publicación (`/publicacion`) | Estado de las conexiones (Instagram y Facebook, YouTube, TikTok), lo que está en cola hoy, lo que hay que subir a mano y los últimos intentos con su error. Botón «Conectar YouTube». |
 | Avisos WhatsApp (`/avisos`) | Preferencias de cada socio (todos los cambios, solo lo que le toca, pausado) y el historial de mensajes. |
 | Métricas (`/metricas`) | Horas por etapa, registros por persona, publicaciones por red y piezas por tipo, calculadas desde la bitácora. |
 
@@ -97,6 +98,23 @@ Meta cobra cada mensaje de plantilla según el país de quien lo recibe. Con una
 - **Voz**: la app llama a ElevenLabs con los ajustes del «Estándar de voz y texto» (estabilidad 35 %, similitud 70 %, estilo 0, velocidad 1,0, speaker boost, MP3 192 kbps). Carga `ELEVENLABS_API_KEY` y `ELEVENLABS_VOICE_ID` en Vercel. La respuesta trae el MP3 y la alineación por carácter, que el motor usa para sincronizar boca, animaciones y subtítulos.
 - **Archivos**: videos finales, audios y portadas van a Vercel Blob. En Vercel → Storage → Create → Blob, conéctalo al proyecto (crea `BLOB_READ_WRITE_TOKEN`). En «Por aprobar» y en la ficha el video se reproduce ahí mismo.
 - Para que Claude llegue a la app y suba archivos desde la nube, agrega en claude.ai → Configuración → Capacidades los dominios de la app y `blob.vercel-storage.com`.
+
+## Publicación automática
+
+Todos los días a las 19:00 (Ecuador) una tarea programada de Claude llama a `POST /api/publicar` cada pocos minutos hasta que no queda nada «procesando». Se publican las piezas **Video 3D** con el «Video final» aprobado y fecha de hoy o anterior:
+
+| Red | Cómo |
+|---|---|
+| Instagram | API de Instagram con inicio de sesión de Facebook: contenedor de Reel con la URL del video en Blob → Meta lo procesa → se publica. |
+| Facebook | Reels de la página: iniciar → subir por URL → publicar. |
+| YouTube | Short público con la API de datos de YouTube (permiso del canal guardado al pulsar «Conectar YouTube»). |
+| TikTok | A mano mientras la app no pase la auditoría de TikTok (sin auditoría todo queda privado). La pieza queda «lista para subir» con el video y el texto en la ficha, y llega un WhatsApp. |
+
+Cada publicación queda en la bitácora a nombre de Claude con su enlace, y avisa por WhatsApp. Si una red falla, se reintenta hasta 3 veces y el error se ve en `/publicacion`. Los textos de cada red se editan en la ficha («Textos para publicar»); Claude los carga con `PATCH /api/piezas/:id`.
+
+Configuración:
+1. **Meta**: cuenta de Instagram profesional vinculada a la página de Facebook. En el Business Manager, al usuario del sistema asígnale la página y la cuenta de Instagram con control total y genera un token que no caduque, con la app de la Bitácora y los permisos `pages_show_list`, `pages_read_engagement`, `pages_manage_posts`, `instagram_basic`, `instagram_content_publish` y `business_management`. Cárgalo en `META_PUBLICAR_TOKEN` y el id de la página en `FB_PAGE_ID`.
+2. **YouTube**: en el proyecto de Google Cloud del login, activa «YouTube Data API v3», agrega la URI de redirección `https://TU-DOMINIO/api/youtube/callback` y pon la pantalla de consentimiento en producción (en modo de prueba el permiso vence a los 7 días). Luego, en `/publicacion`, «Conectar YouTube» con la cuenta dueña del canal.
 
 ## API para Claude
 

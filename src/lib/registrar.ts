@@ -3,6 +3,7 @@ import { db } from "./db";
 import { BOT_PUEDE, ESTADO_N, ETAPAS, SIN_ENLACE, TIPO_N, esEntregable, redN } from "./etapas";
 import { cuandoPub, esCorreccion, estadoEtapa, fmt, localAUtc, miembros, nombreGrupo, pubInfo, publicadas, redesDe, type PiezaE } from "./estado";
 import { enviarWhatsApp } from "./whatsapp";
+import { botUser } from "./socios";
 
 export type Entrada = {
   piezaId: number; etapa: string; estado?: Estado; red?: Red | null; enlace?: string; nota?: string;
@@ -67,6 +68,24 @@ export async function registrarAvance(u: User, x: Entrada, origen: "WEB" | "API"
   return { mensaje: `${base} WhatsApp a ${avisos} socio${avisos === 1 ? "" : "s"}.`, eventoId: ev.id };
 }
 
+/**
+ * Publicación hecha por la app (Instagram, Facebook, YouTube) o aviso de que una red se sube a mano (TikTok).
+ * Queda en la bitácora a nombre de Claude (origen API) y avisa por WhatsApp como cualquier avance.
+ */
+export async function registrarPublicacionAuto(piezaId: number, red: Red, x: { enlace?: string; nota: string; manual?: boolean; publicadoEn?: Date }) {
+  const bot = await botUser();
+  const p = (await cargar(piezaId))!;
+  if (publicadas(p)[red]) return;
+  const { s: antes } = estadoEtapa(p, "publica");
+  const ev = await db.evento.create({
+    data: {
+      piezaId, etapa: "publica", red, usuarioId: bot.id, estadoAnterior: antes, estadoNuevo: x.manual ? "EN_CURSO" : "LISTO",
+      enlace: x.enlace ?? null, nota: x.nota, origen: "API", publicadoEn: x.manual ? null : (x.publicadoEn ?? new Date()),
+    },
+  });
+  await notificar((await cargar(piezaId))!, ev.id);
+}
+
 /** Convierte y valida la fecha y hora de publicación escrita por el socio. */
 function fechaPub(s: string, tz: string): Date {
   const d = localAUtc(s, tz);
@@ -125,6 +144,8 @@ export async function notificar(p: PiezaE, eventoId: number, lote?: { linea: str
     const correccion = esCorreccion(p, ev);
     const linea = correccion
       ? `Corregida la publicación en ${redN(ev.red!)}: ${ev.nota ?? ""}`
+      : ev.red && ev.estadoNuevo !== "LISTO"
+      ? `Listo para subir a mano en ${redN(ev.red)}: video y texto en la ficha`
       : ev.red
       ? `Publicado en ${redN(ev.red)} el ${fmt(cuandoPub(ev), s.zonaHoraria)} (${Object.keys(publicadas(p)).length} de ${redesDe(p).length} redes)`
       : `${et.n}: ${ESTADO_N[ev.estadoAnterior]} → ${ESTADO_N[ev.estadoNuevo]}`;
