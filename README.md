@@ -76,7 +76,7 @@ npm run dev
 
 1. Importa el repositorio en Vercel.
 2. Carga las mismas variables de entorno en el proyecto.
-3. Vercel usa el script `vercel-build` de `package.json`: genera Prisma, aplica las migraciones pendientes (`prisma migrate deploy`) y construye. Así cada despliegue deja la base al día.
+3. Vercel corre `npm run build`, que genera Prisma, aplica las migraciones pendientes (`prisma migrate deploy`) y construye. Así cada despliegue deja la base al día (no uses un script `vercel-build`: con Next.js, Vercel lo ignora).
 4. El plan Hobby de Vercel es solo para uso no comercial; para el negocio corresponde Pro.
 5. La app ya pide inicio de sesión con Google. Desactiva la «Vercel Authentication» del proyecto (Settings → Deployment Protection) o usa un dominio propio; si no, Oswaldo, Leonard y la API de Claude se encuentran con el login de Vercel antes que con el de la app.
 
