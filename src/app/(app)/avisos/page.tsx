@@ -3,6 +3,7 @@ import { fmt } from "@/lib/estado";
 import { socioActual } from "@/lib/sesion";
 import { FormPrefs } from "@/components/FormPrefs";
 import { FormTelefono } from "@/components/FormTelefono";
+import { FormRegistrarWhatsApp } from "@/components/FormRegistrarWhatsApp";
 
 export const dynamic = "force-dynamic";
 
@@ -28,6 +29,9 @@ export default async function Avisos({ searchParams }: { searchParams: Promise<{
             <div className="socio" key={s.id}><div className="socio-head"><b>{s.name}</b><span className="ev-meta">{{ TODOS: "Todos los cambios", TURNO: "Solo cuando le toca, aprobaciones y rechazos", PAUSA: "Pausado" }[s.avisoModo]}</span></div>
               <FormTelefono id={s.id} telefono={s.telefono} /></div>
           ))}
+          <h2 style={{ marginTop: 24 }}>Número de la Bitácora</h2>
+          <p className="hint" style={{ marginTop: 0 }}>Si los avisos fallan con «(#133010) Account not registered», registra el número una sola vez con un PIN de 6 dígitos que inventes y guárdalo.</p>
+          <FormRegistrarWhatsApp />
         </div>
         <div className="panel" style={{ minWidth: 0 }}>
           <h2>Mensajes</h2>

@@ -243,3 +243,24 @@ export async function accionTextos(_: Res, f: FormData): Promise<Res> {
   revalidatePath(`/pieza/${id}`);
   return { ok: "Textos guardados." };
 }
+
+/**
+ * Registra el número de WhatsApp de la Bitácora en la API de WhatsApp Cloud (una sola vez).
+ * Corrige el error 133010 «Account not registered». Usa WHATSAPP_TOKEN y WHATSAPP_PHONE_NUMBER_ID de Vercel.
+ * El PIN de 6 dígitos queda como verificación en dos pasos del número: guárdalo.
+ */
+export async function accionRegistrarWhatsApp(_: Res, f: FormData): Promise<Res> {
+  await socioActual();
+  const pin = String(f.get("pin") ?? "").trim();
+  if (!/^\d{6}$/.test(pin)) return { error: "El PIN debe tener exactamente 6 dígitos." };
+  const token = process.env.WHATSAPP_TOKEN, phoneId = process.env.WHATSAPP_PHONE_NUMBER_ID;
+  if (!token || !phoneId) return { error: "Faltan WHATSAPP_TOKEN o WHATSAPP_PHONE_NUMBER_ID en Vercel." };
+  const r = await fetch(`https://graph.facebook.com/v21.0/${phoneId}/register`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ messaging_product: "whatsapp", pin }),
+  });
+  const j = (await r.json().catch(() => ({}))) as { success?: boolean; error?: { message?: string; code?: number } };
+  if (!r.ok || !j.success) return { error: `Meta respondió ${r.status}: ${j.error?.message ?? "sin detalle"}${j.error?.code ? ` (código ${j.error.code})` : ""}` };
+  return { ok: "Número registrado en WhatsApp Cloud. Ya pueden salir los avisos." };
+}
