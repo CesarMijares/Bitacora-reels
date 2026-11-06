@@ -2,7 +2,7 @@ import Link from "next/link";
 import { SIN_ENLACE, TIPO_N } from "@/lib/etapas";
 import { atrasado, fdia, fmt, porAprobar } from "@/lib/estado";
 import { piezasConEventos, socioActual } from "@/lib/sesion";
-import { RedesChips, cls } from "@/components/ui";
+import { Entregable, RedesChips, cls } from "@/components/ui";
 import { FormAprobar, FormAprobarIdeas } from "@/components/FormAprobar";
 
 export const dynamic = "force-dynamic";
@@ -23,7 +23,7 @@ export default async function PorAprobar() {
       <div className="ev-meta">{TIPO_N[i.p.tipo]}{i.p.serie ? ` · ${i.p.serie} ${i.p.parte ?? ""}` : ""} · enviado por {i.envio.usuario.name}, {fmt(i.envio.createdAt, u.zonaHoraria)}</div>
       <div><RedesChips p={i.p} /></div>
       {i.envio.nota && <div className="ev-note">{i.envio.nota}</div>}
-      {i.enlace && <a className="ev-link" href={i.enlace} target="_blank" rel="noopener noreferrer">Ver entregable</a>}
+      {i.enlace && <Entregable url={i.enlace} />}
       {i.envio.usuarioId === u.id
         ? <p className="hint">Lo mandaste tú a revisión: lo aprueba otro socio.</p>
         : <FormAprobar piezaId={i.p.id} etapa={i.et.k} etapaN={i.et.n} pideEnlace={!i.enlace && !SIN_ENLACE.includes(i.et.k)} />}

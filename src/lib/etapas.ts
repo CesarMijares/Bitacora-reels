@@ -2,18 +2,20 @@ import type { Estado, Red, TipoPieza } from "@prisma/client";
 
 /** Quién responde por una etapa. EDITORES = socios con área "Edición"; ATOM = dueño de la licencia de ATOM. */
 export type Grupo = "BOT" | "EDITORES" | "SOCIOS" | "ATOM";
-export type EtapaDef = { k: string; n: string; grupo: Grupo };
+/** aprueba: la etapa termina cuando un socio aprueba lo que se mandó a revisión (Claude no puede marcarla Lista). */
+export type EtapaDef = { k: string; n: string; grupo: Grupo; aprueba?: boolean };
 
 /** Primera etapa de todas las piezas: un socio aprueba la idea antes de que Claude escriba nada. */
 const IDEA: EtapaDef = { k: "idea", n: "Idea", grupo: "SOCIOS" };
 
 export const ETAPAS: Record<TipoPieza, EtapaDef[]> = {
+  // Línea automática: Claude escribe, ElevenLabs pone la voz por API, el motor arma el video final
+  // (voz, música y subtítulos) y un socio lo aprueba. Si un editor prefiere editarlo, toma «Video final» (En curso).
   VIDEO_3D: [
     IDEA,
-    { k: "guion", n: "Guion", grupo: "BOT" },
-    { k: "video", n: "Video sin voz", grupo: "BOT" },
-    { k: "voz", n: "Voz", grupo: "EDITORES" },
-    { k: "edicion", n: "Edición", grupo: "EDITORES" },
+    { k: "guion", n: "Guion", grupo: "BOT", aprueba: true },
+    { k: "voz", n: "Voz", grupo: "BOT" },
+    { k: "video", n: "Video final", grupo: "BOT", aprueba: true },
     { k: "publica", n: "Publicación", grupo: "SOCIOS" },
   ],
   VIDEO_ATOM: [
@@ -24,22 +26,28 @@ export const ETAPAS: Record<TipoPieza, EtapaDef[]> = {
   ],
   IMAGEN: [
     IDEA,
-    { k: "texto", n: "Texto", grupo: "BOT" },
-    { k: "diseno", n: "Diseño", grupo: "BOT" },
+    { k: "texto", n: "Texto", grupo: "BOT", aprueba: true },
+    { k: "diseno", n: "Diseño", grupo: "BOT", aprueba: true },
     { k: "revision", n: "Revisión", grupo: "EDITORES" },
     { k: "publica", n: "Publicación", grupo: "SOCIOS" },
   ],
   CARRUSEL: [
     IDEA,
-    { k: "texto", n: "Guion de láminas", grupo: "BOT" },
-    { k: "diseno", n: "Diseño de láminas", grupo: "BOT" },
+    { k: "texto", n: "Guion de láminas", grupo: "BOT", aprueba: true },
+    { k: "diseno", n: "Diseño de láminas", grupo: "BOT", aprueba: true },
     { k: "revision", n: "Revisión", grupo: "EDITORES" },
     { k: "publica", n: "Publicación", grupo: "SOCIOS" },
   ],
 };
 
-/** Etapas que el bot (Claude) puede registrar por API. Solo las deja En curso o En revisión: aprobar es de los socios. */
-export const BOT_PUEDE = ["idea", "guion", "video", "texto", "diseno"];
+/** Etapas que el bot (Claude) puede registrar por API. Las que llevan aprobación solo las deja En curso o En revisión. */
+export const BOT_PUEDE = ["idea", "guion", "voz", "video", "texto", "diseno"];
+
+/** Enlaces válidos como entregable: Google Drive/Docs o un archivo subido al almacenamiento de la app (Vercel Blob). */
+export const esEntregable = (url: string) =>
+  /^https:\/\/(drive|docs)\.google\.com\//.test(url) || /^https:\/\/[a-z0-9]+\.public\.blob\.vercel-storage\.com\//.test(url);
+export const esVideoSubido = (url: string) => /\.blob\.vercel-storage\.com\/.+\.mp4$/i.test(url);
+export const esAudioSubido = (url: string) => /\.blob\.vercel-storage\.com\/.+\.mp3$/i.test(url);
 
 /** Etapas que se aprueban sin enlace de Drive (no tienen un archivo entregable). */
 export const SIN_ENLACE = ["idea"];

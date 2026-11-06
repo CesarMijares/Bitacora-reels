@@ -4,7 +4,7 @@ import { db } from "@/lib/db";
 import { ESTADO_N, ETAPAS, SIN_ENLACE, TIPO_N, esVideo, redN } from "@/lib/etapas";
 import { actual, atrasado, estadoEtapa, fdia, fmt, porAprobar, pubInfo, quien, redesDe, registradoDespues } from "@/lib/estado";
 import { socioActual } from "@/lib/sesion";
-import { Pill, RedesChips, Timeline, cls } from "@/components/ui";
+import { Entregable, Pill, RedesChips, Timeline, cls } from "@/components/ui";
 import { FormAprobar } from "@/components/FormAprobar";
 
 export const dynamic = "force-dynamic";
@@ -50,7 +50,7 @@ export default async function Ficha({ params }: { params: Promise<{ id: string }
           <div style={{ border: "1px solid var(--st-rev)", background: "var(--tint-rev)", borderRadius: 10, padding: 14, marginBottom: 20 }}>
             <h2 style={{ marginTop: 0 }}>{rev.et.n} por aprobar</h2>
             <p className="ev-meta" style={{ marginTop: 0 }}>Enviado por {rev.envio.usuario.name}, {fmt(rev.envio.createdAt, u.zonaHoraria)}.{rev.envio.nota ? ` «${rev.envio.nota}»` : ""}</p>
-            {rev.enlace && <p style={{ margin: "0 0 10px" }}><a className="ev-link" href={rev.enlace} target="_blank" rel="noopener noreferrer">Ver entregable</a></p>}
+            {rev.enlace && <div style={{ margin: "0 0 10px" }}><Entregable url={rev.enlace} /></div>}
             {rev.envio.usuarioId === u.id
               ? <p className="hint">Lo mandaste tú a revisión: lo aprueba otro socio.</p>
               : <FormAprobar piezaId={p.id} etapa={rev.et.k} etapaN={rev.et.n} pideEnlace={!rev.enlace && !SIN_ENLACE.includes(rev.et.k)} />}

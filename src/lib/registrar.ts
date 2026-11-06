@@ -1,6 +1,6 @@
 import type { Estado, Red, User } from "@prisma/client";
 import { db } from "./db";
-import { BOT_PUEDE, ESTADO_N, ETAPAS, SIN_ENLACE, TIPO_N, redN } from "./etapas";
+import { BOT_PUEDE, ESTADO_N, ETAPAS, SIN_ENLACE, TIPO_N, esEntregable, redN } from "./etapas";
 import { cuandoPub, esCorreccion, estadoEtapa, fmt, localAUtc, miembros, nombreGrupo, pubInfo, publicadas, redesDe, type PiezaE } from "./estado";
 import { enviarWhatsApp } from "./whatsapp";
 
@@ -20,7 +20,7 @@ export async function registrarAvance(u: User, x: Entrada, origen: "WEB" | "API"
   const etapas = ETAPAS[p.tipo];
   const et = etapas.find((e) => e.k === x.etapa);
   if (!et) throw new Error("Esa etapa no corresponde a este tipo de pieza.");
-  if (u.rol === "BOT" && !BOT_PUEDE.includes(et.k)) throw new Error("Claude solo puede registrar guion, video, texto y diseño.");
+  if (u.rol === "BOT" && !BOT_PUEDE.includes(et.k)) throw new Error("Claude solo puede registrar idea, guion, voz, video, texto y diseño.");
 
   const pub = et.k === "publica";
   const nuevo: Estado = pub ? "LISTO" : (x.estado as Estado);
@@ -32,7 +32,7 @@ export async function registrarAvance(u: User, x: Entrada, origen: "WEB" | "API"
   let publicadoEn: Date | null = null;
 
   if (!nuevo || nuevo === "PENDIENTE") throw new Error("Elige el nuevo estado.");
-  if (u.rol === "BOT" && (nuevo === "LISTO" || nuevo === "RECHAZADO"))
+  if (u.rol === "BOT" && (nuevo === "RECHAZADO" || (nuevo === "LISTO" && (et.aprueba || et.k === "idea"))))
     throw new Error("Claude no aprueba ni rechaza: deja la etapa «En revisión» y la aprueba un socio.");
   if (u.rol === "SOCIO" && nuevo === "LISTO" && antes === "EN_REVISION" && last?.usuarioId === u.id)
     throw new Error("Tú la mandaste a revisión: la tiene que aprobar otro socio.");
@@ -42,8 +42,8 @@ export async function registrarAvance(u: User, x: Entrada, origen: "WEB" | "API"
     if (publicadas(p)[x.red]) throw new Error(`Ya está registrada la publicación en ${redN(x.red)}.`);
     if (!/^https:\/\//.test(enlace)) throw new Error(`Pega el enlace de la publicación en ${redN(x.red)}.`);
     publicadoEn = x.publicadoEn ? fechaPub(x.publicadoEn, u.zonaHoraria) : new Date();
-  } else if (nuevo === "LISTO" && !SIN_ENLACE.includes(et.k) && !/^https:\/\/(drive|docs)\.google\.com\//.test(enlace)) {
-    throw new Error("Para marcar «Listo» pega el enlace de Drive donde está el entregable.");
+  } else if (nuevo === "LISTO" && !SIN_ENLACE.includes(et.k) && !esEntregable(enlace)) {
+    throw new Error("Para marcar «Listo» pega el enlace de Drive (o del archivo subido) donde está el entregable.");
   }
   if (nuevo === "RECHAZADO" && nota.length < 5) throw new Error("Para rechazar escribe en la nota qué hay que corregir.");
   const previa = etapas.slice(0, etapas.indexOf(et)).find((e) => estadoEtapa(p, e.k).s !== "LISTO");

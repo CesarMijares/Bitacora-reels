@@ -1,5 +1,5 @@
 import type { Estado } from "@prisma/client";
-import { ESTADO_N, ETAPAS, REDES, redN } from "@/lib/etapas";
+import { ESTADO_N, ETAPAS, REDES, esAudioSubido, esVideoSubido, redN } from "@/lib/etapas";
 import { cuandoPub, esCorreccion, fmt, publicadas, redesDe, type EventoU, type PiezaE } from "@/lib/estado";
 
 export const cls = (s: Estado) => "s-" + ESTADO_N[s].replace(/ /g, "-");
@@ -45,4 +45,12 @@ export function Timeline({ p, eventos, tz }: { p: PiezaE; eventos: EventoU[]; tz
       })}
     </ul>
   );
+}
+
+/** Entregable para revisar: el video o el audio se reproducen ahí mismo (útil desde el celular); lo demás es un enlace. */
+export function Entregable({ url }: { url: string }) {
+  if (esVideoSubido(url))
+    return <video src={url} controls playsInline preload="metadata" style={{ width: "100%", maxHeight: "70vh", borderRadius: 8, background: "#000" }} />;
+  if (esAudioSubido(url)) return <audio src={url} controls preload="metadata" style={{ width: "100%" }} />;
+  return <a className="ev-link" href={url} target="_blank" rel="noopener noreferrer">Ver entregable</a>;
 }

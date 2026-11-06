@@ -29,7 +29,7 @@ Etapas por tipo (en `src/lib/etapas.ts`):
 
 | Tipo | Etapas |
 | --- | --- |
-| Video 3D | Idea (socios) → Guion (Claude) → Video sin voz (Claude) → Voz (editores) → Edición (editores) → Publicación (cualquier socio) |
+| Video 3D | Idea (socios) → Guion (Claude, lo aprueba un socio) → Voz (automática, ElevenLabs por API) → Video final (Claude: voz, música y subtítulos; lo aprueba un socio o lo toma un editor) → Publicación |
 | Video ATOM | Idea → Video ATOM (dueño de la licencia) → Revisión (editores) → Publicación |
 | Imagen | Idea → Texto (Claude) → Diseño (Claude) → Revisión (editores) → Publicación |
 | Carrusel | Idea → Guion de láminas (Claude) → Diseño de láminas (Claude) → Revisión (editores) → Publicación |
@@ -92,6 +92,12 @@ Los avisos salen por la API de WhatsApp Cloud de Meta. Sin configurar, se guarda
 
 Meta cobra cada mensaje de plantilla según el país de quien lo recibe. Con unas 30 piezas al mes, 6 cambios por pieza y 3 socios son unos 500 avisos al mes.
 
+## Voz y archivos
+
+- **Voz**: la app llama a ElevenLabs con los ajustes del «Estándar de voz y texto» (estabilidad 35 %, similitud 70 %, estilo 0, velocidad 1,0, speaker boost, MP3 192 kbps). Carga `ELEVENLABS_API_KEY` y `ELEVENLABS_VOICE_ID` en Vercel. La respuesta trae el MP3 y la alineación por carácter, que el motor usa para sincronizar boca, animaciones y subtítulos.
+- **Archivos**: videos finales, audios y portadas van a Vercel Blob. En Vercel → Storage → Create → Blob, conéctalo al proyecto (crea `BLOB_READ_WRITE_TOKEN`). En «Por aprobar» y en la ficha el video se reproduce ahí mismo.
+- Para que Claude llegue a la app y suba archivos desde la nube, agrega en claude.ai → Configuración → Capacidades los dominios de la app y `blob.vercel-storage.com`.
+
 ## API para Claude
 
 Todas las llamadas llevan `Authorization: Bearer CLAUDE_API_TOKEN`. Para que Claude llegue a la API desde la nube, agrega el dominio de la app en claude.ai → Configuración → Capacidades (en la cuenta de cada socio que lo use).
@@ -110,7 +116,21 @@ curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/jso
   -d '{"piezas":[{"titulo":"…","tipo":"VIDEO_3D","redes":["INSTAGRAM","TIKTOK"],"fechaPublicacion":"2026-12-01","nota":"Gancho: … · Fuente: …"}]}' \
   https://TU-DOMINIO/api/piezas
 
-# Registrar un avance de Claude (solo «En curso» o «En revisión»)
+# Voz: con el guion aprobado, genera el MP3 y la alineación y deja «Voz» Lista
+curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"piezaId":3,"texto":"¿Sabías que…? <break time=\"0.5s\" /> …"}' https://TU-DOMINIO/api/voz
+
+# Ficha completa (bitácora con notas y enlaces, p. ej. el motivo de un rechazo)
+curl -H "Authorization: Bearer $TOKEN" https://TU-DOMINIO/api/piezas/3
+
+# Enlace al motor más reciente (zip subido a Vercel Blob en «motor/»)
+curl -H "Authorization: Bearer $TOKEN" https://TU-DOMINIO/api/motor
+
+# Permiso de subida (1 hora) para el video final; luego se sube con put() de @vercel/blob/client
+curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"piezaId":3,"archivo":"final.mp4"}' https://TU-DOMINIO/api/subidas
+
+# Registrar un avance de Claude (las etapas con aprobación solo quedan «En curso» o «En revisión»)
 curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
   -d '{"piezaId":3,"etapa":"guion","estado":"EN_REVISION","enlace":"https://drive.google.com/drive/folders/...","nota":"18 frases, 195 palabras"}' \
   https://TU-DOMINIO/api/eventos
