@@ -19,8 +19,8 @@ export async function enviarWhatsApp(telefono: string, texto: string): Promise<{
         to,
         type: "template",
         template: {
-          name: process.env.WHATSAPP_TEMPLATE ?? "aviso_bitacora",
-          language: { code: process.env.WHATSAPP_TEMPLATE_LANG ?? "es" },
+          name: process.env.WHATSAPP_TEMPLATE || "aviso_bitacora",
+          language: { code: process.env.WHATSAPP_TEMPLATE_LANG || "es" },
           components: [{ type: "body", parameters: [{ type: "text", text: cuerpo }] }],
         },
       }),
