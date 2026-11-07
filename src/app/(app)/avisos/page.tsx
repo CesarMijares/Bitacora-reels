@@ -15,6 +15,12 @@ export default async function Avisos({ searchParams }: { searchParams: Promise<{
     where: para ? { usuarioId: para } : {}, include: { usuario: true, evento: true }, orderBy: { createdAt: "desc" }, take: 60,
   });
   const configurado = !!process.env.WHATSAPP_TOKEN && !!process.env.WHATSAPP_PHONE_NUMBER_ID;
+  // Último estado que informó Meta para cada aviso (enviado, entregado, leído o fallido)
+  const ids = notis.map((n) => n.waId).filter(Boolean) as string[];
+  const entregas = ids.length ? await db.entregaWhatsApp.findMany({ where: { waId: { in: ids } }, orderBy: { createdAt: "asc" } }) : [];
+  const ultimo = new Map(entregas.map((e) => [e.waId, e]));
+  const recientes = await db.entregaWhatsApp.findMany({ orderBy: { createdAt: "desc" }, take: 12 });
+  const ESTADO: Record<string, string> = { sent: "enviado", delivered: "entregado", read: "leído", failed: "falló" };
   return (
     <section>
       <h1>Avisos por WhatsApp</h1>
@@ -32,6 +38,12 @@ export default async function Avisos({ searchParams }: { searchParams: Promise<{
           <h2 style={{ marginTop: 24 }}>Número de la Bitácora</h2>
           <p className="hint" style={{ marginTop: 0 }}>Si los avisos fallan con «(#133010) Account not registered», registra el número una sola vez con un PIN de 6 dígitos que inventes y guárdalo.</p>
           <FormRegistrarWhatsApp />
+          <h2 style={{ marginTop: 24 }}>Estados de entrega (Meta)</h2>
+          {recientes.length ? (
+            <ul style={{ margin: 0, paddingLeft: 18 }} className="ev-meta">
+              {recientes.map((e) => <li key={e.id}>{fmt(e.createdAt, u.zonaHoraria)} · {e.destino ?? "—"} · <b>{ESTADO[e.estado] ?? e.estado}</b>{e.error ? ` · ${e.error}` : ""}</li>)}
+            </ul>
+          ) : <p className="hint" style={{ marginTop: 0 }}>Todavía no llegó ningún estado. Configura el webhook en Meta (ver README → WhatsApp).</p>}
         </div>
         <div className="panel" style={{ minWidth: 0 }}>
           <h2>Mensajes</h2>
@@ -42,7 +54,8 @@ export default async function Avisos({ searchParams }: { searchParams: Promise<{
           <div className="chat">
             {notis.length ? notis.map((n) => (
               <div key={n.id} className={`bubble${/te toca a ti|aprobación/.test(n.texto) ? " turno" : ""}${n.evento.estadoNuevo === "RECHAZADO" ? " rech" : ""}`}>
-                <div className="to">Para {n.usuario.name}{n.enviado ? "" : n.error ? ` · no enviado: ${n.error}` : ""}</div>
+                <div className="to">Para {n.usuario.name}{n.enviado ? "" : n.error ? ` · no enviado: ${n.error}` : ""}
+                  {n.waId && ultimo.get(n.waId) ? ` · ${ESTADO[ultimo.get(n.waId)!.estado] ?? ultimo.get(n.waId)!.estado}${ultimo.get(n.waId)!.error ? `: ${ultimo.get(n.waId)!.error}` : ""}` : ""}</div>
                 {n.texto.split("\n").map((l, i) => i === 0 ? <b key={i}>{l.replace(/\*/g, "")}{"\n"}</b> : <span key={i}>{l}{"\n"}</span>)}
                 <div className="meta">{fmt(n.createdAt, n.usuario.zonaHoraria)} {n.enviado ? "✓✓" : "·"}</div>
               </div>

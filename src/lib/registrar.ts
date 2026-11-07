@@ -156,7 +156,7 @@ export async function notificar(p: PiezaE, eventoId: number, lote?: { linea: str
       ? `*Bitácora Reels 3D*\n${lote.linea}\nPor ${ev.usuario.name} · ${fmt(ev.createdAt, s.zonaHoraria)}\nRevísalas aquí: ${app}${lote.ruta}`
       : `*Bitácora Reels 3D*\n${p.titulo} · ${TIPO_N[p.tipo]}\n${linea}\nPor ${ev.usuario.name} · ${fmt(ev.createdAt, s.zonaHoraria)}${extra}\nVer ficha: ${app}/pieza/${p.id}`;
     const r = await enviarWhatsApp(s.telefono, texto);
-    await db.notificacion.create({ data: { eventoId, usuarioId: s.id, texto, enviado: r.ok, error: r.error ?? null } });
+    await db.notificacion.create({ data: { eventoId, usuarioId: s.id, texto, enviado: r.ok, error: r.error ?? null, waId: r.waId ?? null } });
     n++;
   }
   return n;

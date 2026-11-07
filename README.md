@@ -91,6 +91,8 @@ Los avisos salen por la API de WhatsApp Cloud de Meta. Sin configurar, se guarda
 3. Cuando Meta la apruebe, carga `WHATSAPP_TOKEN` (token permanente de un usuario del sistema) y `WHATSAPP_PHONE_NUMBER_ID`.
 4. Cada socio pone su número con código de país en `/avisos`.
 
+5. **Estados de entrega**: en la app de Meta → WhatsApp → Configuración → Webhook, URL `https://TU-DOMINIO/api/whatsapp/webhook`, token de verificación igual a `WHATSAPP_VERIFY_TOKEN` (lo inventas), y suscribe el campo `messages`. Con `META_APP_SECRET` (app → Configuración básica → Clave secreta) se comprueba la firma. En `/avisos` cada aviso muestra si quedó entregado, leído o fallido, con el motivo.
+
 Meta cobra cada mensaje de plantilla según el país de quien lo recibe. Con unas 30 piezas al mes, 6 cambios por pieza y 3 socios son unos 500 avisos al mes.
 
 ## Voz y archivos

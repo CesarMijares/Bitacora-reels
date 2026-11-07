@@ -152,9 +152,24 @@ model Notificacion {
   texto       String   @db.Text
   enviado     Boolean  @default(false)
   error       String?  @db.Text
+  waId        String?  @db.VarChar(120) // id del mensaje en WhatsApp (wamid), para cruzarlo con los estados del webhook
   createdAt   DateTime @default(now()) @db.DateTime(3)
 
   @@index([usuarioId, createdAt])
+  @@index([waId])
+}
+
+// Estados de entrega que Meta informa por webhook (enviado, entregado, leído, fallido con su motivo).
+model EntregaWhatsApp {
+  id        Int      @id @default(autoincrement())
+  waId      String   @db.VarChar(120)
+  estado    String   @db.VarChar(20)
+  destino   String?  @db.VarChar(30)
+  error     String?  @db.Text
+  createdAt DateTime @default(now()) @db.DateTime(3)
+
+  @@index([waId])
+  @@index([createdAt])
 }
 
 // Publicación automática: estado de cada pieza en cada red (contenedor de Instagram, video de Facebook, etc.).
