@@ -594,3 +594,11 @@ th{background:#0A0F1B}
 
 /* Ajustes de avisos: las tres tarjetas con la misma altura */
 .wa-ajustes{align-items:stretch}
+
+/* Volver a publicar en una red */
+.republicar{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-top:2px}
+.btn-mini{display:inline-flex;align-items:center;gap:6px;font:600 12px var(--f-sans,inherit);padding:5px 10px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--accent-ink);cursor:pointer}
+.btn-mini:hover:not(:disabled){background:#121929;color:var(--ink)}
+.btn-mini:disabled{opacity:.4;cursor:not-allowed}
+.republicar-motivo{font-size:12px;color:var(--st-rev)}
+.ok-mini{font-size:12px;color:var(--st-listo)}

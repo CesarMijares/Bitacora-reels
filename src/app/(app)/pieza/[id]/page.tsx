@@ -2,7 +2,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { ESTADO_N, ETAPAS, SIN_ENLACE, TIPO_N, esVideo, redN } from "@/lib/etapas";
-import { actual, atrasado, estadoEtapa, fdia, fmt, porAprobar, pubInfo, quien, redesDe, registradoDespues } from "@/lib/estado";
+import { actual, atrasado, estadoEtapa, estadoRed, fdia, fmt, porAprobar, pubInfo, quien, redesDe, registradoDespues } from "@/lib/estado";
+import { FormRepublicar } from "@/components/FormRepublicar";
 import { socioActual } from "@/lib/sesion";
 import { Entregable, Pill, RedesChips, Timeline, cls } from "@/components/ui";
 import { FormAprobar } from "@/components/FormAprobar";
@@ -17,7 +18,7 @@ export default async function Ficha({ params }: { params: Promise<{ id: string }
   const { id } = await params;
   const p = await db.pieza.findUnique({ where: { id: Number(id) }, include: { eventos: { include: { usuario: true }, orderBy: { createdAt: "asc" } }, cambios: { include: { usuario: true }, orderBy: { createdAt: "desc" } } } });
   if (!p) notFound();
-  const users = await db.user.findMany();
+  const [users, filas] = await Promise.all([db.user.findMany(), db.publicacionRed.findMany({ where: { piezaId: p.id } })]);
   const cur = actual(p), late = atrasado(p), I = pubInfo(p), rev = porAprobar([p])[0];
   const medida = esVideo(p.tipo) ? `${p.duracionSeg} s` : p.tipo === "CARRUSEL" ? `${p.laminas} láminas` : "1 imagen";
   const etapas = ETAPAS[p.tipo];
@@ -103,11 +104,22 @@ export default async function Ficha({ params }: { params: Promise<{ id: string }
 
           <div className="panel">
             <h2>Publicación por red</h2>
-            {redesDe(p).map((k) => { const i = I[k]; const reg = i && !i.correcciones.length ? registradoDespues(i.orig, u.zonaHoraria) : null; return (
-              <div className="redrow" key={k}><b>{redN(k)}</b>{i ? <Pill s="LISTO" texto="Publicado" /> : <Pill s="PENDIENTE" />}
-                <span className="ev-meta">{i ? <>{fmt(i.cuando, u.zonaHoraria)}{reg ? ` (registrado ${reg})` : ""} · {i.orig.usuario.name} · <a className="ev-link" href={i.enlace || "#"} target="_blank" rel="noopener noreferrer">ver publicación</a>
-                  {i.correcciones.length > 0 && <> · corregido por {i.ultimo.usuario.name}, {fmt(i.ultimo.createdAt, u.zonaHoraria)}</>}
-                  {" · "}<Link className="ev-link" href={`/pieza/${p.id}/corregir?red=${k}`}>corregir</Link></> : "Sin publicar"}</span></div>); })}
+            {redesDe(p).map((k) => {
+              const i = I[k]; const reg = i && !i.correcciones.length ? registradoDespues(i.orig, u.zonaHoraria) : null;
+              const fila = filas.find((f) => f.red === k) ?? null;
+              const st = estadoRed(p, k, fila);
+              const pill = i ? (st.puede ? <Pill s="EN_REVISION" texto="Enlace dudoso" /> : <Pill s="LISTO" texto="Publicado" />)
+                : fila?.estado === "ERROR" ? <Pill s="RECHAZADO" texto="Error" />
+                : fila?.estado === "PROCESANDO" ? <Pill s="EN_CURSO" texto="Publicando" />
+                : fila?.estado === "MANUAL" ? <Pill s="EN_REVISION" texto="Subir a mano" /> : <Pill s="PENDIENTE" />;
+              return (
+                <div className="redrow" key={k}><b>{redN(k)}</b>{pill}
+                  <span className="ev-meta">{i ? <>{fmt(i.cuando, u.zonaHoraria)}{reg ? ` (registrado ${reg})` : ""} · {i.orig.usuario.name} · <a className="ev-link" href={i.enlace || "#"} target="_blank" rel="noopener noreferrer">ver publicación</a>
+                    {i.correcciones.length > 0 && <> · corregido por {i.ultimo.usuario.name}, {fmt(i.ultimo.createdAt, u.zonaHoraria)}</>}
+                    {" · "}<Link className="ev-link" href={`/pieza/${p.id}/corregir?red=${k}`}>corregir</Link></> : fila?.estado === "ERROR" ? <span className="err">{fila.error}</span> : "Sin publicar"}</span>
+                  <FormRepublicar piezaId={p.id} red={k} redNombre={redN(k)} puede={st.puede} motivo={st.motivo} />
+                </div>);
+            })}
           </div>
 
           <div className="panel">

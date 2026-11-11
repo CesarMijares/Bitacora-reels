@@ -24,7 +24,7 @@ export default async function Registrar({ searchParams }: { searchParams: Promis
       yaPublicada: Object.values(pubInfo(p)).map((i) => `${redN(i!.orig.red!)} (${i!.orig.usuario.name}, ${fmt(i!.cuando, u.zonaHoraria)})`).join(" · "),
       ultimos: [...p.eventos].reverse().slice(0, 6).map((ev) => ({
         id: ev.id, when: fmt(ev.createdAt, u.zonaHoraria), s: ev.estadoNuevo,
-        head: ev.red ? (ev.estadoNuevo !== "LISTO" ? `Listo para subir a ${redN(ev.red)}` : esCorreccion(p, ev) ? `Corrección en ${redN(ev.red)}` : `Publicado en ${redN(ev.red)} el ${fmt(cuandoPub(ev), u.zonaHoraria)}`) : `${ETAPAS[p.tipo].find((x) => x.k === ev.etapa)?.n}: ${ESTADO_N[ev.estadoAnterior]} → ${ESTADO_N[ev.estadoNuevo]}`,
+        head: ev.red ? (ev.estadoNuevo === "RECHAZADO" ? `Publicación en ${redN(ev.red)} anulada para volver a publicar` : ev.estadoNuevo !== "LISTO" ? `Listo para subir a ${redN(ev.red)}` : esCorreccion(p, ev) ? `Corrección en ${redN(ev.red)}` : `Publicado en ${redN(ev.red)} el ${fmt(cuandoPub(ev), u.zonaHoraria)}`) : `${ETAPAS[p.tipo].find((x) => x.k === ev.etapa)?.n}: ${ESTADO_N[ev.estadoAnterior]} → ${ESTADO_N[ev.estadoNuevo]}`,
         meta: `${ev.usuario.name}${ev.origen === "API" ? " · por API" : ""}`, nota: ev.nota ?? "", enlace: ev.enlace ?? "",
       })),
     };

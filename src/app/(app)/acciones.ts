@@ -264,3 +264,34 @@ export async function accionRegistrarWhatsApp(_: Res, f: FormData): Promise<Res>
   if (!r.ok || !j.success) return { error: `Meta respondió ${r.status}: ${j.error?.message ?? "sin detalle"}${j.error?.code ? ` (código ${j.error.code})` : ""}` };
   return { ok: "Número registrado en WhatsApp Cloud. Ya pueden salir los avisos." };
 }
+
+/**
+ * «Volver a publicar en esta red»: anula la publicación registrada (o el intento fallido) para que la
+ * publicación automática la vuelva a subir en el siguiente ciclo. Solo se permite si falló o si el enlace
+ * registrado no es de una publicación real. La bitácora no borra nada: queda un evento de anulación.
+ */
+export async function accionRepublicar(_: Res, f: FormData): Promise<Res> {
+  const u = await socioActual();
+  const piezaId = Number(f.get("pieza"));
+  const red = String(f.get("red") ?? "") as Red;
+  const { estadoEtapa, estadoRed, redesDe } = await import("@/lib/estado");
+  const { redN } = await import("@/lib/etapas");
+  const p = await db.pieza.findUnique({ where: { id: piezaId }, include: { eventos: { include: { usuario: true }, orderBy: { createdAt: "asc" } } } });
+  if (!p) return { error: "La pieza no existe." };
+  if (!redesDe(p).includes(red)) return { error: "Esa red no es de esta pieza." };
+  const fila = await db.publicacionRed.findUnique({ where: { piezaId_red: { piezaId, red } } });
+  const st = estadoRed(p, red, fila);
+  if (!st.puede) return { error: `No hace falta volver a publicar en ${redN(red)}: ${st.motivo.toLowerCase()}.` };
+  const ip = (await headers()).get("x-forwarded-for")?.split(",")[0] ?? null;
+  await db.$transaction([
+    db.evento.create({
+      data: {
+        piezaId, etapa: "publica", red, usuarioId: u.id, estadoAnterior: estadoEtapa(p, "publica").s, estadoNuevo: "RECHAZADO",
+        nota: `Se anula para volver a publicar. Motivo: ${st.motivo}`, origen: "WEB", ip,
+      },
+    }),
+    db.publicacionRed.deleteMany({ where: { piezaId, red } }),
+  ]);
+  revalidatePath("/", "layout");
+  return { ok: `Listo: ${redN(red)} se volverá a publicar en el siguiente ciclo (19:00).` };
+}

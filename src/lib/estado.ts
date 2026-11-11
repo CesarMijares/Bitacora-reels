@@ -7,10 +7,16 @@ export type PiezaE = Pieza & { eventos: EventoU[] };
 export const redesDe = (p: Pieza): Red[] => (Array.isArray(p.redes) ? (p.redes as Red[]) : []);
 const asc = (p: PiezaE) => [...p.eventos].sort((a, b) => +a.createdAt - +b.createdAt);
 
-/** Primera publicación registrada en cada red. */
+/** Un evento «publica» con estado Rechazado anula la publicación registrada en esa red (para volver a publicar). */
+const esAnulacion = (e: Evento) => e.etapa === "publica" && !!e.red && e.estadoNuevo === "RECHAZADO";
+
+/** Primera publicación vigente en cada red (las anuladas no cuentan). */
 export function publicadas(p: PiezaE): Partial<Record<Red, EventoU>> {
   const m: Partial<Record<Red, EventoU>> = {};
-  for (const e of asc(p)) if (e.etapa === "publica" && e.red && e.estadoNuevo === "LISTO" && !m[e.red]) m[e.red] = e;
+  for (const e of asc(p)) {
+    if (esAnulacion(e)) delete m[e.red!];
+    else if (e.etapa === "publica" && e.red && e.estadoNuevo === "LISTO" && !m[e.red]) m[e.red] = e;
+  }
   return m;
 }
 
@@ -19,6 +25,7 @@ export type PubInfo = { orig: EventoU; ultimo: EventoU; enlace: string; cuando: 
 export function pubInfo(p: PiezaE): Partial<Record<Red, PubInfo>> {
   const m: Partial<Record<Red, PubInfo>> = {};
   for (const e of asc(p)) {
+    if (esAnulacion(e)) { delete m[e.red!]; continue; }
     if (e.etapa !== "publica" || !e.red || e.estadoNuevo !== "LISTO") continue;
     const i = m[e.red];
     if (!i) m[e.red] = { orig: e, ultimo: e, enlace: e.enlace ?? "", cuando: cuandoPub(e), correcciones: [] };
@@ -32,9 +39,42 @@ export function pubInfo(p: PiezaE): Partial<Record<Red, PubInfo>> {
 }
 
 /** Un evento de publicación es corrección si antes ya había una publicación en esa misma red. */
-export const esCorreccion = (p: PiezaE, ev: Evento) =>
-  ev.etapa === "publica" && !!ev.red &&
-  p.eventos.some((e) => e.etapa === "publica" && e.red === ev.red && e.estadoNuevo === "LISTO" && +e.createdAt < +ev.createdAt);
+export function esCorreccion(p: PiezaE, ev: Evento) {
+  if (ev.etapa !== "publica" || !ev.red || ev.estadoNuevo !== "LISTO") return false;
+  let vigente = false;
+  for (const e of asc(p)) {
+    if (e.id === ev.id) return vigente;
+    if (e.etapa === "publica" && e.red === ev.red) {
+      if (e.estadoNuevo === "LISTO") vigente = true;
+      else if (e.estadoNuevo === "RECHAZADO") vigente = false;
+    }
+  }
+  return vigente;
+}
+
+/** ¿El enlace apunta a una publicación concreta (no al perfil ni a la página)? */
+const PERMALINK: Record<Red, RegExp> = {
+  INSTAGRAM: /instagram\.com\/(reels?|p|tv)\/[\w-]+/i,
+  FACEBOOK: /(facebook\.com\/(reel\/\d+|watch\/?\?v=\d+|.+\/(videos|posts)\/[\w.-]+|share\/(r|v|p)\/)|fb\.watch\/)/i,
+  YOUTUBE: /(youtube\.com\/(shorts\/|watch\?v=)|youtu\.be\/)[\w-]+/i,
+  TIKTOK: /(tiktok\.com\/@[^/]+\/video\/\d+|vm\.tiktok\.com\/\w+)/i,
+  LINKEDIN: /linkedin\.com\/(posts\/|feed\/update\/)/i,
+};
+export const esEnlaceDePublicacion = (red: Red, url?: string | null) => !!url && PERMALINK[red].test(url);
+
+/**
+ * Estado de una red para el botón «Volver a publicar»:
+ * se habilita si la publicación falló (error de la publicación automática) o si quedó registrada
+ * con un enlace que no es de una publicación real; se deshabilita si está publicada de verdad o en proceso.
+ */
+export function estadoRed(p: PiezaE, red: Red, fila?: { estado: string; error: string | null; intentos: number } | null) {
+  const info = pubInfo(p)[red];
+  if (info && esEnlaceDePublicacion(red, info.enlace)) return { puede: false, motivo: "Publicada" } as const;
+  if (info) return { puede: true, motivo: "El enlace registrado no es de una publicación (por ejemplo, el perfil)." } as const;
+  if (fila?.estado === "ERROR") return { puede: true, motivo: `Falló la publicación automática${fila.intentos >= 3 ? " (sin más reintentos)" : ""}: ${fila.error ?? "error"}` } as const;
+  if (fila?.estado === "PROCESANDO") return { puede: false, motivo: "Publicando" } as const;
+  return { puede: false, motivo: "Sin publicar" } as const;
+}
 
 export function estadoEtapa(p: PiezaE, k: string): { s: Estado; last: EventoU | null } {
   let s: Estado = "PENDIENTE";
