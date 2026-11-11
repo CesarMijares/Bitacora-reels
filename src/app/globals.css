@@ -135,3 +135,21 @@ a{color:var(--accent)}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 
 .badge{display:inline-block;margin-left:6px;min-width:18px;padding:1px 6px;border-radius:999px;background:var(--st-rev);color:var(--panel);font-size:11px;font-weight:700;text-align:center;line-height:16px}
+
+/* Carrusel horizontal (Por aprobar) */
+.carrusel{display:flex;flex-direction:column;gap:12px;margin-bottom:24px}
+.carrusel-marco{position:relative;display:flex;align-items:center;gap:8px}
+.carrusel-pista{--por-vista:4;flex:1;min-width:0;display:grid;grid-auto-flow:column;grid-auto-columns:calc((100% - (var(--por-vista) - 1) * 12px) / var(--por-vista));column-gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-behavior:smooth;scrollbar-width:none;padding:2px}
+.carrusel-pista::-webkit-scrollbar{display:none}
+.carrusel-item{scroll-snap-align:start;min-width:0;display:flex}
+.carrusel-item>.card{flex:1;min-width:0}
+.carrusel-flecha{flex:none;width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:var(--panel);color:var(--ink);display:grid;place-items:center;cursor:pointer;transition:background .15s,opacity .15s}
+.carrusel-flecha:hover:not(:disabled){background:var(--accent);border-color:var(--accent);color:var(--panel)}
+.carrusel-flecha:disabled{opacity:.35;cursor:default}
+.carrusel-pie{display:flex;align-items:center;justify-content:center;gap:14px;flex-wrap:wrap}
+.carrusel-paginas{display:flex;gap:6px}
+.carrusel-paginas button{width:8px;height:8px;padding:0;border-radius:999px;border:0;background:var(--line);cursor:pointer;transition:width .2s,background .2s}
+.carrusel-paginas button.activa{width:24px;background:var(--accent)}
+.carrusel-paginas button:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.carrusel-contador{font-family:var(--f-mono);font-size:12px;color:var(--ink-2)}
+@media (max-width:560px){.carrusel-flecha{width:34px;height:34px}}

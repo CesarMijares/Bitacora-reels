@@ -4,6 +4,7 @@ import { atrasado, fdia, fmt, porAprobar } from "@/lib/estado";
 import { piezasConEventos, socioActual } from "@/lib/sesion";
 import { Entregable, RedesChips, cls } from "@/components/ui";
 import { FormAprobar, FormAprobarIdeas } from "@/components/FormAprobar";
+import { Carrusel } from "@/components/Carrusel";
 
 export const dynamic = "force-dynamic";
 
@@ -39,13 +40,13 @@ export default async function PorAprobar() {
         <>
           <h2>Ideas propuestas ({ideas.length})</h2>
           <div className="panel" style={{ marginBottom: 12 }}><FormAprobarIdeas ids={ideas.filter((i) => i.envio.usuarioId !== u.id).map((i) => i.p.id)} /></div>
-          <div className="cards" style={{ marginBottom: 24 }}>{ideas.map((i) => <Tarjeta key={i.p.id} i={i} />)}</div>
+          <Carrusel etiqueta="Ideas propuestas">{ideas.map((i) => <Tarjeta key={i.p.id} i={i} />)}</Carrusel>
         </>
       )}
       {resto.length > 0 && (
         <>
           <h2>Guiones, videos y diseños ({resto.length})</h2>
-          <div className="cards">{resto.map((i) => <Tarjeta key={i.p.id} i={i} />)}</div>
+          <Carrusel etiqueta="Guiones, videos y diseños">{resto.map((i) => <Tarjeta key={i.p.id} i={i} />)}</Carrusel>
         </>
       )}
     </section>
