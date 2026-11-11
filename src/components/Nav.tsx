@@ -2,26 +2,42 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
+const I = {
+  tablero: <><rect x="3" y="3" width="7" height="9" rx="1.5" /><rect x="14" y="3" width="7" height="5" rx="1.5" /><rect x="14" y="12" width="7" height="9" rx="1.5" /><rect x="3" y="16" width="7" height="5" rx="1.5" /></>,
+  aprobar: <><path d="M9 12l2 2 4-4" /><circle cx="12" cy="12" r="9" /></>,
+  nueva: <path d="M12 5v14M5 12h14" />,
+  registrar: <><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" /></>,
+  pendientes: <><path d="M9 6h11M9 12h11M9 18h11" /><path d="M4 6h.01M4 12h.01M4 18h.01" /></>,
+  publicacion: <path d="M5 12h14M13 6l6 6-6 6" />,
+  avisos: <><path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8" /><path d="M10 20a2 2 0 0 0 4 0" /></>,
+  metricas: <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />,
+};
+
 const LINKS = [
-  ["/", "Tablero"],
-  ["/nueva", "Nueva pieza"],
-  ["/aprobar", "Por aprobar"],
-  ["/registrar", "Registrar avance"],
-  ["/pendientes", "Mis pendientes"],
-  ["/publicacion", "Publicación"],
-  ["/avisos", "Avisos WhatsApp"],
-  ["/metricas", "Métricas"],
+  ["/", "Tablero", I.tablero],
+  ["/aprobar", "Por aprobar", I.aprobar],
+  ["/nueva", "Nueva pieza", I.nueva],
+  ["/registrar", "Registrar avance", I.registrar],
+  ["/pendientes", "Mis pendientes", I.pendientes],
+  ["/publicacion", "Publicación", I.publicacion],
+  ["/avisos", "Avisos", I.avisos],
+  ["/metricas", "Métricas", I.metricas],
 ] as const;
 
 export function Nav({ porAprobar = 0 }: { porAprobar?: number }) {
   const path = usePathname();
   return (
-    <nav className="tabs" aria-label="Secciones">
-      {LINKS.map(([href, n]) => (
-        <Link key={href} href={href} aria-current={path === href ? "page" : undefined}>
-          {n}{href === "/aprobar" && porAprobar > 0 && <span className="badge" aria-label={`${porAprobar} pendientes`}>{porAprobar}</span>}
-        </Link>
-      ))}
+    <nav className="side-nav" aria-label="Secciones">
+      {LINKS.map(([href, n, icono]) => {
+        const activo = href === "/" ? path === "/" : path.startsWith(href);
+        return (
+          <Link key={href} href={href} aria-current={activo ? "page" : undefined}>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{icono}</svg>
+            <span>{n}</span>
+            {href === "/aprobar" && porAprobar > 0 && <span className="badge" aria-label={`${porAprobar} pendientes`}>{porAprobar}</span>}
+          </Link>
+        );
+      })}
     </nav>
   );
 }

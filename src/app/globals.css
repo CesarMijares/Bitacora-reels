@@ -1,21 +1,17 @@
 
 /* Layout: barra superior de sesión + navegación; cada vista es una sola columna de trabajo (tablero ancho con scroll propio). */
+/* Identidad Bitácora (by IATALENTHUB): oscura por defecto, Geist, índigo para acciones y ámbar para «te toca decidir».
+   Layout: barra lateral fija + columna de trabajo; en el celular la barra pasa arriba y se desplaza en horizontal. */
 :root{
-  --bg:#f3f4f7; --panel:#ffffff; --ink:#151a2b; --ink-2:#555d73; --line:#dde0e8; --accent:#3b4cca;
-  --st-pend:#8a90a2; --st-curso:#2f6fe0; --st-rev:#c98a12; --st-listo:#1f9a5c; --st-rech:#d0453a;
-  --wa-bg:#e9e3d9; --wa-msg:#ffffff; --tint-pend:#eceef3; --tint-curso:#e5eefc; --tint-rev:#fbf1dc; --tint-listo:#e2f4ea; --tint-rech:#fbe5e3;
-  --f-disp:"Familjen Grotesk",ui-sans-serif,system-ui,sans-serif;
-  --f-body:"IBM Plex Sans",ui-sans-serif,system-ui,sans-serif;
-  --f-mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+  --bg:#070A12; --panel:#0D1220; --panel-2:#111827; --ink:#E9ECF5; --ink-2:#9AA3BC; --line:#1C2438; --accent:#5B6CFF; --accent-ink:#AEB8FF; --ambar:#F2B53A;
+  --st-pend:#8A93AD; --st-curso:#4DA3FF; --st-rev:#F2B53A; --st-listo:#3DD68C; --st-rech:#FF6B6B;
+  --wa-bg:#0B141A; --wa-msg:#005C4B; --wa-head:#202C33; --wa-meta:#9FC3BA; --wa-leido:#53BDEB; --wa-falla:#F15C6D;
+  --tint-pend:#151C2E; --tint-curso:#11223F; --tint-rev:#2E2410; --tint-listo:#0F2A20; --tint-rech:#2E1416;
+  --f-disp:"Geist",ui-sans-serif,system-ui,sans-serif;
+  --f-body:"Geist",ui-sans-serif,system-ui,sans-serif;
+  --f-mono:"Geist Mono",ui-monospace,Menlo,monospace;
+  color-scheme:dark;
 }
-@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
-  --bg:#0f1220; --panel:#171b2c; --ink:#e8eaf3; --ink-2:#9aa1b8; --line:#2a3048; --accent:#8392ff;
-  --st-pend:#7d849b; --st-curso:#5b93f5; --st-rev:#e2a93a; --st-listo:#3cc07c; --st-rech:#f06a5e;
-  --wa-bg:#0d1418; --wa-msg:#1f2c33; --tint-pend:#22273b; --tint-curso:#19284a; --tint-rev:#33290f; --tint-listo:#123224; --tint-rech:#3a1a19; color-scheme:dark}}
-:root[data-theme="dark"]{
-  --bg:#0f1220; --panel:#171b2c; --ink:#e8eaf3; --ink-2:#9aa1b8; --line:#2a3048; --accent:#8392ff;
-  --st-pend:#7d849b; --st-curso:#5b93f5; --st-rev:#e2a93a; --st-listo:#3cc07c; --st-rech:#f06a5e;
-  --wa-bg:#0d1418; --wa-msg:#1f2c33; --tint-pend:#22273b; --tint-curso:#19284a; --tint-rev:#33290f; --tint-listo:#123224; --tint-rech:#3a1a19; color-scheme:dark}
 *{box-sizing:border-box}
 html,body{margin:0}
 body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.5}
@@ -131,7 +127,6 @@ td.reel a{color:var(--ink);font-weight:600;text-decoration:none} td.reel a:hover
 a{color:var(--accent)}
 .topbar-user{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--ink-2)}
 .ok{font-size:14px;color:var(--st-listo);background:var(--tint-listo);border-radius:8px;padding:10px 12px;margin:0 0 16px}
-.login{max-width:420px;margin:12vh auto;text-align:center}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 
 .badge{display:inline-block;margin-left:6px;min-width:18px;padding:1px 6px;border-radius:999px;background:var(--st-rev);color:var(--panel);font-size:11px;font-weight:700;text-align:center;line-height:16px}
@@ -153,3 +148,100 @@ a{color:var(--accent)}
 .carrusel-paginas button:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 .carrusel-contador{font-family:var(--f-mono);font-size:12px;color:var(--ink-2)}
 @media (max-width:560px){.carrusel-flecha{width:34px;height:34px}}
+
+/* ===== Nueva UI · fase 1: estructura, marca y ajustes globales ===== */
+body{font-size:15px;-webkit-font-smoothing:antialiased}
+h1{font-weight:600;font-size:30px;letter-spacing:-.035em}
+h2{font-weight:600;letter-spacing:-.02em}
+.btn{color:#fff;border-radius:10px}
+.btn.ghost{color:var(--accent-ink)}
+.panel,.card{border-radius:14px}
+.card{min-width:0;overflow-wrap:anywhere}
+.ev-note,.ev-meta{overflow-wrap:anywhere}
+.badge{background:var(--ambar);color:#1A1300}
+.mono-lbl{font-family:var(--f-mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-2)}
+a{color:var(--accent-ink)}
+
+.marca{display:inline-flex;align-items:center;gap:10px}
+.marca-txt{display:flex;flex-direction:column;line-height:1.1}
+.marca-txt b{font-weight:700;font-size:18px;letter-spacing:-.03em;color:var(--ink)}
+.marca-txt small{font-size:11px;color:var(--ink-2)}
+
+.app{display:flex;min-height:100vh}
+.side{flex:0 0 252px;box-sizing:border-box;position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:22px;padding:20px 14px;background:#080C16;border-right:1px solid #161D2E;overflow-y:auto}
+.side-top{display:flex;flex-direction:column;gap:18px;padding:0 6px}
+.espacio{display:flex;align-items:center;gap:10px;padding:9px 10px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+.espacio-ico{width:26px;height:26px;border-radius:7px;background:#1B2440;display:grid;place-items:center;font-family:var(--f-mono);font-size:11px;color:var(--accent-ink)}
+.espacio-txt{display:flex;flex-direction:column;line-height:1.2}
+.espacio-txt b{font-size:13px}
+.espacio-txt small{font-size:11px;color:var(--ink-2)}
+.side-nav{display:flex;flex-direction:column;gap:2px}
+.side-nav a{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:10px;color:var(--ink-2);text-decoration:none;font-size:14px;font-weight:500;white-space:nowrap}
+.side-nav a:hover{background:#121929;color:var(--ink)}
+.side-nav a[aria-current="page"]{background:#141C30;color:var(--ink)}
+.side-nav a[aria-current="page"] svg{color:var(--accent-ink)}
+.side-nav .badge{margin-left:auto}
+.side-pie{margin-top:auto;display:flex;flex-direction:column;gap:12px}
+.auto{display:flex;flex-direction:column;gap:6px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--panel);font-size:13px;color:#C9CFE0}
+.usuario{display:flex;align-items:center;gap:10px;padding:4px 6px}
+.avatar{width:32px;height:32px;border-radius:50%;background:#2A3352;display:grid;place-items:center;font-size:12px;font-weight:600;flex:none}
+.usuario-txt{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.2}
+.usuario-txt b{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.usuario-txt small{font-size:11px;color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.icon-btn{width:34px;height:34px;border-radius:9px;border:1px solid var(--line);background:transparent;color:var(--ink-2);display:grid;place-items:center;cursor:pointer}
+.icon-btn:hover{color:var(--ink);background:#121929}
+.main{flex:1;min-width:0;box-sizing:border-box;padding-block:28px 56px;padding-left:max(24px,env(safe-area-inset-left,0px));padding-right:max(24px,env(safe-area-inset-right,0px));max-width:1320px}
+@media (max-width:900px){
+  .app{flex-direction:column}
+  .side{position:sticky;top:0;z-index:20;height:auto;flex:none;flex-direction:row;align-items:center;gap:12px;padding:10px max(12px,env(safe-area-inset-left,0px));border-right:0;border-bottom:1px solid #161D2E;overflow:visible}
+  .side-top{flex-direction:row;padding:0}
+  .side-top .marca-txt,.espacio,.auto,.usuario-txt{display:none}
+  .side-nav{flex-direction:row;overflow-x:auto;flex:1;min-width:0;scrollbar-width:none}
+  .side-nav::-webkit-scrollbar{display:none}
+  .side-nav a{padding:8px 10px}
+  .side-nav a span:not(.badge){display:none}
+  .side-nav a[aria-current="page"] span:not(.badge){display:inline}
+  .side-pie{margin:0;flex-direction:row}
+  .usuario{padding:0}
+  .main{padding-block:20px 48px}
+}
+
+/* ===== Inicio de sesión 3D ===== */
+.login{position:relative;min-height:100vh;overflow:hidden;background:#05080F}
+.login-escena{position:fixed;inset:0;width:100%;height:100%;display:block}
+.login-velo{position:fixed;inset:0;pointer-events:none;background:radial-gradient(120% 90% at 85% 50%,rgba(5,8,15,0) 0%,rgba(5,8,15,.55) 55%,rgba(5,8,15,.9) 100%)}
+.login-marca{position:absolute;z-index:2;top:28px;left:max(24px,env(safe-area-inset-left,0px))}
+.login-capa{position:relative;z-index:1;min-height:100vh;box-sizing:border-box;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,440px);align-items:center;gap:48px;max-width:1360px;margin:0 auto;padding-block:40px;padding-left:max(24px,env(safe-area-inset-left,0px));padding-right:max(24px,env(safe-area-inset-right,0px))}
+.login-tesis{display:flex;flex-direction:column;gap:22px;max-width:600px}
+.login-eti{font-family:var(--f-mono);font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--ambar);display:flex;align-items:center;gap:10px}
+.login-eti i{width:8px;height:8px;border-radius:50%;background:var(--ambar);box-shadow:0 0 12px var(--ambar);animation:latido 2.4s ease-in-out infinite}
+@keyframes latido{50%{opacity:.35}}
+.login-tesis h1{margin:0;font-size:clamp(40px,6vw,76px);line-height:.98;letter-spacing:-.05em}
+.login-tesis h1 em{font-style:normal;background:linear-gradient(100deg,#4FC8FF,#6B7BFF 45%,#B45CFF);-webkit-background-clip:text;background-clip:text;color:transparent}
+.login-tesis p{margin:0;font-size:18px;line-height:1.55;color:var(--ink-2);max-width:48ch}
+.login-etapas{display:flex;flex-wrap:wrap;gap:8px}
+.login-etapas span{font-family:var(--f-mono);font-size:12px;padding:6px 10px;border-radius:999px;border:1px solid rgba(120,140,200,.18);background:rgba(10,14,26,.6);color:var(--ink-2);display:flex;align-items:center;gap:8px}
+.login-etapas i{width:7px;height:7px;border-radius:50%}
+.login-panel{background:rgba(13,18,32,.12);border:1px solid rgba(120,140,200,.18);border-radius:24px;padding:32px;display:flex;flex-direction:column;gap:22px;backdrop-filter:blur(3px) saturate(130%);-webkit-backdrop-filter:blur(3px) saturate(130%);box-shadow:0 30px 80px -30px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.08)}
+.login-cab{display:flex;flex-direction:column;gap:8px;text-shadow:0 1px 12px rgba(5,8,15,.9)}
+.login-cab h2{margin:0;font-size:30px;letter-spacing:-.04em}
+.login-cab p{margin:0;font-size:15px;color:var(--ink-2)}
+.login-err{margin:0;padding:10px 12px;border-radius:10px;background:var(--tint-rech);color:#FF9A9A;font-size:14px}
+.login-nota{display:flex;gap:12px;padding:14px;border-radius:14px;border:1px solid rgba(120,140,200,.18);background:rgba(8,12,22,.18);font-size:13px;line-height:1.5;color:#C9CFE0;text-shadow:0 1px 10px rgba(5,8,15,.9)}
+.login-nota svg{flex:none;margin-top:2px}
+.login-pie{font-size:12px;color:var(--ink-2)}
+@media (max-width:900px){
+  .login-capa{grid-template-columns:minmax(0,1fr);align-content:end;padding-block:96px 32px;gap:28px}
+  .login-tesis p{font-size:16px}
+  .login-velo{background:linear-gradient(180deg,rgba(5,8,15,.1) 0%,rgba(5,8,15,.75) 55%,rgba(5,8,15,.95) 100%)}
+}
+/* Botón oficial de Google (guía de marca de Google Identity) */
+.gsi-material-button{user-select:none;-webkit-appearance:none;background-color:#FFFFFF;background-image:none;border:1px solid #747775;border-radius:12px;box-sizing:border-box;color:#1f1f1f;cursor:pointer;font-family:'Roboto',arial,sans-serif;font-size:15px;height:52px;letter-spacing:.25px;outline:none;overflow:hidden;padding:0 16px;position:relative;text-align:center;transition:background-color .218s,border-color .218s,box-shadow .218s;white-space:nowrap;width:100%}
+.gsi-material-button .gsi-material-button-icon{height:20px;margin-right:12px;min-width:20px;width:20px}
+.gsi-material-button .gsi-material-button-content-wrapper{align-items:center;display:flex;flex-direction:row;flex-wrap:nowrap;height:100%;justify-content:center;position:relative;width:100%}
+.gsi-material-button .gsi-material-button-contents{font-family:'Roboto',arial,sans-serif;font-weight:500;overflow:hidden;text-overflow:ellipsis}
+.gsi-material-button .gsi-material-button-state{transition:opacity .218s;inset:0;opacity:0;position:absolute}
+.gsi-material-button:not(:disabled):active .gsi-material-button-state,.gsi-material-button:not(:disabled):focus .gsi-material-button-state{background-color:#303030;opacity:12%}
+.gsi-material-button:not(:disabled):hover{box-shadow:0 1px 2px 0 rgba(60,64,67,.30),0 1px 3px 1px rgba(60,64,67,.15)}
+.gsi-material-button:not(:disabled):hover .gsi-material-button-state{background-color:#303030;opacity:8%}
+.gsi-material-button:focus-visible{outline:2px solid var(--ambar);outline-offset:3px}
