@@ -245,3 +245,61 @@ a{color:var(--accent-ink)}
 .gsi-material-button:not(:disabled):hover{box-shadow:0 1px 2px 0 rgba(60,64,67,.30),0 1px 3px 1px rgba(60,64,67,.15)}
 .gsi-material-button:not(:disabled):hover .gsi-material-button-state{background-color:#303030;opacity:8%}
 .gsi-material-button:focus-visible{outline:2px solid var(--ambar);outline-offset:3px}
+
+/* ===== Nueva UI · fase 2: tablero ===== */
+.dash{display:flex;flex-direction:column;gap:24px}
+.dash-head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:16px}
+.dash-titulo{display:flex;flex-direction:column;gap:6px;min-width:0}
+.dash-titulo .mono-lbl{text-transform:uppercase}
+.dash-titulo h1{font-size:34px;margin:0}
+.dash-titulo .lead{margin:0}
+.ambar{color:var(--ambar)} .rojo{color:var(--st-rech)}
+.btn{display:inline-flex;align-items:center;gap:8px;text-decoration:none}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:8px;min-width:0;color:var(--ink);text-decoration:none}
+.kpi b{font-size:38px;font-weight:600;letter-spacing:-.04em;line-height:1}
+.kpi>span:last-child{font-size:13px;color:var(--ink-2)}
+.kpi .trunc{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kpi .trunc a{color:var(--ink-2);text-decoration:none}
+.kpi .trunc a:hover{color:var(--ink)}
+.kpi-ambar{border-color:#4A3A12;background:#14110A}
+.kpi-ambar .mono-lbl{color:#E3B04A}
+a.kpi:hover{border-color:var(--accent)}
+.kpi-rojo>span:last-child{color:#FF9A9A}
+@media (max-width:1000px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.flujo-panel{display:flex;flex-direction:column;gap:16px}
+.flujo-cab{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}
+.flujo-cab h2{margin:0}
+.leyenda{display:flex;flex-wrap:wrap;gap:6px}
+.flujo-scroll{overflow-x:auto;margin:0 -4px;padding:0 4px 4px}
+.flujo{display:grid;grid-template-columns:repeat(5,minmax(210px,1fr));gap:12px;min-width:1080px}
+.flujo-col{display:flex;flex-direction:column;gap:10px;min-width:0}
+.flujo-col-cab{display:flex;justify-content:space-between;align-items:center;font-weight:600;font-size:14px}
+.flujo-col-cab .mono{color:var(--ink-2)}
+.pc{display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:12px;background:var(--panel-2);border:1px solid var(--line);color:var(--ink);text-decoration:none;min-width:0}
+.pc:hover{border-color:#2B3654;background:#131B2E}
+.pc .pill{align-self:flex-start}
+.pc.s-En-revisión{border-color:#3A3015}
+.pc.s-Rechazado{border-color:#3A1E22}
+.pc-t{font-size:14px;font-weight:500;overflow-wrap:anywhere}
+.pc-m{font-size:11px;color:var(--ink-2)}
+.pc-mas{font-size:13px;color:var(--accent-ink);padding:2px 4px;text-decoration:none}
+.pc-vacia{border:1px dashed #232C44;border-radius:12px;padding:14px;font-size:13px;color:var(--ink-2)}
+.dos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+@media (max-width:1000px){.dos{grid-template-columns:minmax(0,1fr)}}
+.agenda{list-style:none;margin:0;padding:0}
+.agenda li{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid #182033}
+.agenda li:last-child{border-bottom:0}
+.agenda .mono{font-size:12px;color:var(--ink-2)}
+.agenda a{color:var(--ink);text-decoration:none;font-size:14px;overflow-wrap:anywhere}
+.agenda a:hover{text-decoration:underline}
+.actividad{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:16px}
+.actividad li{display:grid;grid-template-columns:32px minmax(0,1fr);gap:12px;font-size:14px;color:#C9CFE0}
+.actividad li b{color:var(--ink);font-weight:600}
+.actividad a{color:var(--ink)}
+.avatar-ia{background:linear-gradient(135deg,#00B4FF,#A020F0)}
+.act-nota{display:block;color:#FF9A9A;font-size:13px;margin-top:2px;overflow-wrap:anywhere}
+.act-cuando{display:block;font-size:11px;color:var(--ink-2);margin-top:2px}
+.todas{display:flex;flex-direction:column;gap:12px}
+.tbl-wrap{border-radius:14px}
+th{background:#0A0F1B}
