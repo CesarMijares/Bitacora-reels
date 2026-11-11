@@ -336,3 +336,96 @@ th{background:#0A0F1B}
 .pag-btns button.activa{background:var(--accent);border-color:var(--accent);color:#fff}
 .pag-btns button:disabled{opacity:.35;cursor:default}
 .pag-sep{color:var(--ink-2);padding:0 2px}
+
+/* ===== Fase 3 · Bandeja «Por aprobar» y ficha de pieza ===== */
+.tag{display:inline-flex;align-items:center;font-size:12px;font-weight:500;color:var(--ink-2);border:1px solid var(--line);border-radius:999px;padding:2px 9px;white-space:nowrap}
+.tag-late{color:var(--st-rech);border-color:color-mix(in srgb,var(--st-rech) 45%,transparent);background:var(--tint-rech)}
+.panel-tit{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.panel-tit h2{margin:0}
+.btn-ok{background:var(--st-listo);color:#062014}
+.btn-ok:hover:not(:disabled){filter:brightness(1.08)}
+.btn-rech{background:var(--tint-rech);color:var(--st-rech);border:1px solid color-mix(in srgb,var(--st-rech) 40%,transparent)}
+.btn-rech:hover:not(:disabled){background:var(--st-rech);color:#fff}
+.btn:disabled{opacity:.55;cursor:default}
+
+/* Bandeja */
+.bandeja-cab{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:8px}
+.bandeja-cab .lead{margin-bottom:12px}
+.bandeja-cuenta{display:flex;gap:8px;margin-bottom:14px}
+.bandeja-cuenta span{display:flex;align-items:baseline;gap:6px;font-size:13px;color:var(--ink-2);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:6px 12px}
+.bandeja-cuenta b{font-size:15px;color:var(--ink)}
+.bandeja-vacia{display:flex;align-items:center;gap:12px;color:var(--st-listo)}
+.bandeja-vacia p{margin:0;color:var(--ink)}
+.bandeja-lote{padding:14px 16px;margin-bottom:14px}
+.ideas-lote{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+
+.carrusel-item>.cola-item{flex:1;min-width:0}
+.cola-item{display:flex;flex-direction:column;gap:8px;padding:14px;border-radius:12px;background:var(--panel);border:1px solid var(--line);color:var(--ink);text-decoration:none;transition:border-color .15s,background .15s,transform .15s}
+.cola-item:hover{border-color:#2A3550;background:#10162A}
+.cola-item.sel{border-color:var(--accent);background:linear-gradient(180deg,#141B36,var(--panel));box-shadow:0 0 0 1px var(--accent) inset}
+.cola-item.mia{opacity:.7}
+.cola-top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.cola-fecha{font-size:12px;color:var(--ink-2)}
+.cola-titulo{font-size:14px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.cola-meta{font-size:12px;color:var(--ink-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+.detalle{display:flex;flex-direction:column;gap:14px}
+.detalle-cab{display:flex;flex-direction:column;gap:10px}
+.detalle-chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.detalle-titulo{font-size:22px;margin:0;text-wrap:balance}
+.detalle-titulo a{color:inherit;text-decoration:none}
+.detalle-titulo a:hover{color:var(--accent-ink)}
+.detalle-meta{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;font-size:13px;color:var(--ink-2)}
+.detalle-meta b{color:var(--ink);font-weight:600}
+.detalle-cuerpo{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(300px,1fr);gap:14px;align-items:start}
+.detalle-entregable,.detalle-decision{display:flex;flex-direction:column;gap:12px;min-width:0}
+.detalle-decision{position:sticky;top:16px}
+.detalle-nota{margin:0;padding:10px 12px;border-left:3px solid var(--st-rev);background:var(--tint-rev);border-radius:0 8px 8px 0;font-size:14px;overflow-wrap:anywhere}
+
+.decision{display:flex;flex-direction:column;gap:14px}
+.decision .campo{display:flex;flex-direction:column;gap:6px}
+.decision textarea{width:100%;resize:vertical}
+.motivos{display:flex;flex-wrap:wrap;gap:6px}
+.motivo{font:500 13px var(--f-sans,inherit);color:var(--ink-2);background:transparent;border:1px solid var(--line);border-radius:999px;padding:5px 11px;cursor:pointer;transition:all .15s}
+.motivo:hover{color:var(--ink);border-color:#2A3550}
+.motivo.on{color:var(--st-rech);background:var(--tint-rech);border-color:color-mix(in srgb,var(--st-rech) 45%,transparent)}
+.decision-barra{display:grid;grid-template-columns:auto 1fr;gap:8px}
+.decision-barra .btn{justify-content:center}
+
+/* Vista previa del guion */
+.guion{display:flex;flex-direction:column;gap:12px}
+.guion-meta{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;color:var(--ink-2)}
+.guion-bloques{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px;max-height:62vh;overflow:auto;padding-right:4px}
+.guion-bloques li{display:grid;grid-template-columns:96px minmax(0,1fr);gap:12px;padding:10px 0;border-top:1px solid #182033}
+.guion-bloques li:first-child{border-top:0}
+.guion-b{font-family:var(--f-mono);font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--accent-ink);padding-top:3px}
+.guion-bloques p{margin:0;font-size:15px;line-height:1.55}
+.guion mark{background:none;color:var(--ambar);font-weight:600}
+
+/* Ficha de pieza */
+.ficha{display:flex;flex-direction:column;gap:16px}
+.ficha-cab{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap}
+.ficha-cab-txt{display:flex;flex-direction:column;gap:10px;min-width:0;flex:1 1 420px}
+.ficha-cab h1{margin:0}
+.ficha-acciones{display:flex;gap:8px;flex-wrap:wrap}
+.etapas-fila{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.etapa-card{position:relative;display:flex;flex-direction:column;gap:4px;padding:14px;border-radius:12px;background:var(--panel);border:1px solid var(--line);overflow:hidden;min-width:0}
+.etapa-card::before{content:"";position:absolute;inset:0 0 auto;height:3px;background:var(--c)}
+.etapa-card.actual{border-color:var(--c);box-shadow:0 0 0 1px var(--c) inset;background:linear-gradient(180deg,var(--tint),var(--panel) 70%)}
+.etapa-n{font-size:11px;color:var(--ink-2)}
+.etapa-card b{font-size:15px}
+.etapa-s{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:var(--c)}
+.etapa-q{font-size:12px;color:var(--ink-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ficha-lado{display:flex;flex-direction:column;gap:14px;min-width:0}
+.ficha-lado .panel{min-width:0}
+.revision{border-color:color-mix(in srgb,var(--st-rev) 55%,transparent);background:linear-gradient(180deg,var(--tint-rev),var(--panel) 40%)}
+.textos summary{cursor:pointer;font-weight:600;font-family:var(--f-disp)}
+
+@media (max-width:1000px){
+  .detalle-cuerpo{grid-template-columns:minmax(0,1fr)}
+  .detalle-decision{position:static}
+}
+@media (max-width:640px){
+  .guion-bloques li{grid-template-columns:minmax(0,1fr);gap:4px}
+  .decision-barra{grid-template-columns:1fr}
+}
