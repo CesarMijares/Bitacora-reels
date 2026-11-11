@@ -65,6 +65,13 @@ export default async function Publicacion({ searchParams }: { searchParams: Prom
         <Conexion red="YouTube Shorts" sigla="YT" estado={yt ? "ok" : "no"}>
           <p className="ev-meta">{yt ? `${yt.detalle} · desde ${fmt(yt.actualizado, u.zonaHoraria)}` : "Conecta el canal para publicar Shorts."}</p>
           <a className="btn ghost conex-btn" href="/api/youtube/conectar">{yt ? "Volver a conectar" : "Conectar YouTube"}</a>
+          <p className="conex-legal">
+            Usa los YouTube API Services. Al conectar aceptas los{" "}
+            <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener noreferrer">Términos de YouTube</a> y la{" "}
+            <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Privacidad de Google</a>.{" "}
+            <a href="https://myaccount.google.com/permissions" target="_blank" rel="noopener noreferrer">Revocar acceso</a> ·{" "}
+            <a href="/privacidad">Nuestra privacidad</a>
+          </p>
         </Conexion>
         <Conexion red="TikTok" sigla="TT" estado="mano">
           <p className="ev-meta">Hasta que TikTok apruebe la auditoría de la app: a las 19:00 llega un WhatsApp y el video y el texto están en la ficha.</p>

@@ -35,7 +35,11 @@ async function accessToken() {
     body: new URLSearchParams({ refresh_token: cred.valor, client_id: c.id, client_secret: c.secreto, grant_type: "refresh_token" }),
   });
   const j = (await r.json()) as { access_token?: string; error?: string; error_description?: string };
-  if (!j.access_token) throw new Error(`YouTube: ${j.error_description ?? j.error ?? "no se pudo renovar el permiso"} (vuelve a conectar el canal).`);
+  if (!j.access_token) {
+    // Acceso revocado desde la cuenta de Google: se borra el token guardado (política de datos de YouTube API Services).
+    if (j.error === "invalid_grant") await db.credencial.delete({ where: { clave: "youtube" } }).catch(() => {});
+    throw new Error(`YouTube: ${j.error_description ?? j.error ?? "no se pudo renovar el permiso"} (vuelve a conectar el canal).`);
+  }
   return j.access_token;
 }
 

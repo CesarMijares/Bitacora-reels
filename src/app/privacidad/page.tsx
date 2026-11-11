@@ -5,7 +5,7 @@ export const metadata: Metadata = {
   description: "Qué datos usa la Bitácora Reels 3D, para qué y con quién se comparten.",
 };
 
-const ACTUALIZADA = "8 de noviembre de 2026";
+const ACTUALIZADA = "11 de noviembre de 2026";
 
 export default function Privacidad() {
   return (
@@ -55,21 +55,39 @@ export default function Privacidad() {
         </ul>
         <p>Algunos de estos proveedores almacenan la información fuera de Ecuador, principalmente en Estados Unidos.</p>
 
-        <h2>6. Cuánto tiempo los guardamos</h2>
+        <h2>6. YouTube API Services</h2>
+        <p>
+          La Bitácora usa los <b>YouTube API Services</b> para subir como Shorts, al canal del proyecto, los videos que un socio ya
+          aprobó. Al conectar el canal y al usar esta función aceptas los{" "}
+          <a className="ev-link" href="https://www.youtube.com/t/terms" target="_blank" rel="noopener noreferrer">Términos del Servicio de YouTube</a>{" "}
+          y la{" "}
+          <a className="ev-link" href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Política de Privacidad de Google</a>.
+        </p>
+        <ul>
+          <li><b>Qué datos usamos de YouTube:</b> el nombre e identificador del canal conectado (permiso de solo lectura) y el permiso para subir videos. No leemos videos, comentarios, suscriptores ni estadísticas de nadie.</li>
+          <li><b>Qué guardamos:</b> el token de actualización del permiso (en la base de datos de acceso restringido; solo lo usa el servidor, nunca se muestra en la app), el nombre del canal y el identificador y enlace de cada Short que publicamos.</li>
+          <li><b>Con quién se comparte:</b> con nadie. El video y su texto solo se envían a YouTube.</li>
+          <li><b>Cómo revocar el acceso:</b> en cualquier momento desde la{" "}
+            <a className="ev-link" href="https://myaccount.google.com/permissions" target="_blank" rel="noopener noreferrer">configuración de seguridad de tu cuenta de Google</a>{" "}
+            (Terceros con acceso a tu cuenta → Bitácora Reels 3D → Quitar acceso). Al revocarlo dejamos de publicar en YouTube y la app borra el token guardado en cuanto Google le informa que ya no es válido; si lo pides a <b>datos@iatalenthub.com</b>, también borramos el resto de datos de YouTube en un máximo de 7 días.</li>
+        </ul>
+
+        <h2>7. Cuánto tiempo los guardamos</h2>
         <p>
           Los datos de cuenta y el número de WhatsApp se conservan mientras la persona sea socia del equipo. El registro de
           actividad no se edita ni se borra, porque es la prueba de quién aprobó cada entrega; se conserva mientras exista el proyecto.
         </p>
 
-        <h2>7. Tus derechos</h2>
+        <h2>8. Tus derechos</h2>
         <p>
           Conforme a la Ley Orgánica de Protección de Datos Personales del Ecuador, puedes pedir acceso, rectificación, eliminación u
           oposición al tratamiento de tus datos, así como la portabilidad, escribiendo a <b>datos@iatalenthub.com</b>. Responderemos
           en el plazo que fija la ley. También puedes dejar de recibir avisos de WhatsApp en cualquier momento desde la página «Avisos».
         </p>
 
-        <h2>8. Cambios</h2>
+        <h2>9. Cambios</h2>
         <p>Si esta política cambia, actualizaremos la fecha de arriba y avisaremos a los socios.</p>
+        <p className="hint">Consulta también los <a className="ev-link" href="/terminos">Términos de servicio</a>.</p>
       </article>
     </div>
   );

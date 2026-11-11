@@ -62,7 +62,7 @@ export default async function Login({ searchParams }: { searchParams: Promise<{ 
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#F2B53A" strokeWidth="2" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 8v4M12 16h.01" /></svg>
             <span>Solo entran los correos autorizados por un administrador. Si tu cuenta no aparece, pídele acceso a quien te invitó.</span>
           </div>
-          <span className="login-pie">Al continuar aceptas la <a href="/privacidad">política de privacidad</a>.</span>
+          <span className="login-pie">Al continuar aceptas los <a href="/terminos">términos de servicio</a> y la <a href="/privacidad">política de privacidad</a>.</span>
         </section>
       </div>
     </div>
