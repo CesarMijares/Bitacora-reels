@@ -20,6 +20,10 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       const socio = await db.user.findUnique({ where: { email: user.email.toLowerCase() } });
       if (!socio) return false;
 
+      // Guarda la foto y el nombre de Google para mostrarlos en la barra lateral.
+      const g = profile as { picture?: string; name?: string } | undefined;
+      if (g?.picture && g.picture !== socio.image) await db.user.update({ where: { id: socio.id }, data: { image: g.picture } });
+
       // En el primer acceso, asocia explícitamente el Google verificado al socio permitido.
       const cuenta = await db.account.findUnique({
         where: { provider_providerAccountId: { provider: account.provider, providerAccountId: account.providerAccountId } },

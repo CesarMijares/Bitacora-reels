@@ -5,6 +5,7 @@ import { ESTADO_N, ETAPAS, REDES, TIPO_N, esVideo } from "@/lib/etapas";
 import { actual, atrasado, estadoEtapa, fdia, fmt, porAprobar, quien, redesDe, tzNombre, ultimo, type PiezaE } from "@/lib/estado";
 import { piezasConEventos, socioActual } from "@/lib/sesion";
 import { Pill, RedesChips, cls } from "@/components/ui";
+import { ListaPaginada, TablaPaginada } from "@/components/Paginado";
 
 export const dynamic = "force-dynamic";
 
@@ -51,7 +52,7 @@ export default async function Tablero({ searchParams }: { searchParams: Promise<
   const sieteDias = proximas.filter((p) => p.fechaPublicacion < semana);
 
   const actividad = todas.flatMap((p) => p.eventos.map((e) => ({ p, e })))
-    .sort((a, b) => +b.e.createdAt - +a.e.createdAt).slice(0, 7);
+    .sort((a, b) => +b.e.createdAt - +a.e.createdAt).slice(0, 70);
 
   const nombre = (u.name ?? "").split(" ")[0];
   const pendAprobar = aprobar.filter((i) => i.envio.usuarioId !== u.id).length;
@@ -139,25 +140,23 @@ export default async function Tablero({ searchParams }: { searchParams: Promise<
       <div className="dos">
         <section className="panel" aria-labelledby="agenda">
           <h2 id="agenda">Próximos 7 días</h2>
-          {sieteDias.length ? (
-            <ul className="agenda">
-              {sieteDias.map((p) => {
-                const c = actual(p)!;
-                return (
-                  <li key={p.id}>
-                    <span className="mono">{dia(p) === hoy ? "HOY" : fdia(p.fechaPublicacion).toUpperCase()}</span>
-                    <Link href={`/pieza/${p.id}`}>{p.titulo}</Link>
-                    <Chip s={c.s} texto={c.et.n} />
-                  </li>
-                );
-              })}
-            </ul>
-          ) : <p className="empty">No hay publicaciones en los próximos 7 días.</p>}
+          <ListaPaginada className="agenda" etiqueta="próximos 7 días" vacio={<p className="empty">No hay publicaciones en los próximos 7 días.</p>}>
+            {sieteDias.map((p) => {
+              const c = actual(p)!;
+              return (
+                <li key={p.id}>
+                  <span className="mono">{dia(p) === hoy ? "HOY" : fdia(p.fechaPublicacion).toUpperCase()}</span>
+                  <Link href={`/pieza/${p.id}`}>{p.titulo}</Link>
+                  <Chip s={c.s} texto={c.et.n} />
+                </li>
+              );
+            })}
+          </ListaPaginada>
         </section>
 
         <section className="panel" aria-labelledby="act">
           <h2 id="act">Actividad</h2>
-          <ol className="actividad">
+          <ListaPaginada como="ol" className="actividad" etiqueta="actividad" vacio={<p className="empty">Todavía no hay movimientos.</p>}>
             {actividad.map(({ p, e }) => {
               const et = ETAPAS[p.tipo].find((x) => x.k === e.etapa);
               const bot = e.origen === "API";
@@ -172,8 +171,7 @@ export default async function Tablero({ searchParams }: { searchParams: Promise<
                 </li>
               );
             })}
-            {!actividad.length && <li className="empty">Todavía no hay movimientos.</li>}
-          </ol>
+          </ListaPaginada>
         </section>
       </div>
 
@@ -193,10 +191,13 @@ export default async function Tablero({ searchParams }: { searchParams: Promise<
             <select id="ver" name="ver" defaultValue={ver ?? ""}><option value="">Todas las piezas</option><option value="late">Solo atrasadas</option><option value="open">Sin publicar</option></select></div>
           <button className="btn ghost" type="submit">Filtrar</button>
         </form>
-        <div className="tbl-wrap"><table>
-          <thead><tr><th>Publica</th><th>Pieza</th><th>Tipo</th><th>Redes</th><th>Etapas</th><th>Etapa actual</th><th>Responsable</th><th>Último cambio</th></tr></thead>
-          <tbody>
-            {filas.length ? filas.map((p) => {
+        <TablaPaginada
+          key={`${tipo ?? ""}-${red ?? ""}-${ver ?? ""}`}
+          etiqueta="todas las piezas"
+          cabecera={<thead><tr><th>Publica</th><th>Pieza</th><th>Tipo</th><th>Redes</th><th>Etapas</th><th>Etapa actual</th><th>Responsable</th><th>Último cambio</th></tr></thead>}
+          vacio={<tr><td colSpan={8} className="empty">Ninguna pieza cumple el filtro.</td></tr>}
+        >
+            {filas.map((p) => {
               const cur = actual(p), ul = ultimo(p), late = atrasado(p);
               return (
                 <tr key={p.id}>
@@ -213,9 +214,8 @@ export default async function Tablero({ searchParams }: { searchParams: Promise<
                   <td className="mono">{ul ? `${fmt(ul.createdAt, tz)} · ${ul.usuario.name}` : "Sin movimientos"}</td>
                 </tr>
               );
-            }) : <tr><td colSpan={8} className="empty">Ninguna pieza cumple el filtro.</td></tr>}
-          </tbody>
-        </table></div>
+            })}
+        </TablaPaginada>
         <p className="hint" style={{ marginTop: 8 }}>Redes: IG Instagram · TT TikTok · YT YouTube Shorts · FB Facebook · IN LinkedIn. En verde, las redes donde ya salió.</p>
       </section>
     </section>
