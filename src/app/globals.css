@@ -429,3 +429,10 @@ th{background:#0A0F1B}
   .guion-bloques li{grid-template-columns:minmax(0,1fr);gap:4px}
   .decision-barra{grid-template-columns:1fr}
 }
+
+/* Fase 3b · Entregable y decisión a la misma altura */
+.detalle-cuerpo{align-items:stretch}
+.detalle-decision{position:static}
+.detalle-entregable,.detalle-decision{height:100%}
+.detalle-decision .decision{flex:1}
+.detalle-decision .decision-barra{margin-top:auto}

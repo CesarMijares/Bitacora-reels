@@ -49,7 +49,7 @@ export default async function PorAprobar({ searchParams }: { searchParams: Promi
         <>
           {ideasAjenas.length > 1 && <div className="panel bandeja-lote"><FormAprobarIdeas ids={ideasAjenas} /></div>}
 
-          <Carrusel etiqueta="Cola de aprobación" inicial={idx}>
+          <Carrusel etiqueta="Cola de aprobación" inicial={idx} compacto>
             {items.map((i) => {
               const mia = i.envio.usuarioId === u.id;
               return (

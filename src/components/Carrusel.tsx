@@ -8,7 +8,7 @@ import { Children, useCallback, useEffect, useRef, useState, type ReactNode } fr
  * - Paginación debajo: salta de grupo en grupo (4 en escritorio, menos en pantallas chicas).
  * - También se puede deslizar con el dedo o con la rueda (scroll-snap).
  */
-export function Carrusel({ children, etiqueta, inicial }: { children: ReactNode; etiqueta: string; inicial?: number }) {
+export function Carrusel({ children, etiqueta, inicial, compacto }: { children: ReactNode; etiqueta: string; inicial?: number; compacto?: boolean }) {
   const items = Children.toArray(children);
   const pista = useRef<HTMLDivElement>(null);
   const [porVista, setPorVista] = useState(4);
@@ -18,13 +18,14 @@ export function Carrusel({ children, etiqueta, inicial }: { children: ReactNode;
   useEffect(() => {
     const calc = () => {
       const w = pista.current?.clientWidth ?? window.innerWidth;
-      setPorVista(w < 560 ? 1 : w < 860 ? 2 : w < 1120 ? 3 : 4);
+      // Tarjetas compactas (cola de la bandeja): caben 4 desde ~820 px; a partir de la 5.ª aparecen flechas y paginación
+      setPorVista(compacto ? (w < 420 ? 1 : w < 640 ? 2 : w < 820 ? 3 : 4) : w < 560 ? 1 : w < 860 ? 2 : w < 1120 ? 3 : 4);
     };
     calc();
     const ro = new ResizeObserver(calc);
     if (pista.current) ro.observe(pista.current);
     return () => ro.disconnect();
-  }, []);
+  }, [compacto]);
 
   // Sigue la tarjeta visible cuando el usuario desliza
   const alDesplazar = useCallback(() => {
