@@ -6,11 +6,26 @@ import { socioActual } from "@/lib/sesion";
 import { cuentasMeta } from "@/lib/publicar/meta";
 import { ytConectado } from "@/lib/publicar/youtube";
 import { piezasParaPublicar } from "@/lib/publicar";
+import { TablaPaginada } from "@/components/Paginado";
 
 export const dynamic = "force-dynamic";
 
 const ESTADO: Record<string, string> = { PROCESANDO: "Procesando", PUBLICADO: "Publicado", ERROR: "Error", MANUAL: "Subir a mano" };
 const CLS: Record<string, string> = { PROCESANDO: "s-En-curso", PUBLICADO: "s-Listo", ERROR: "s-Rechazado", MANUAL: "s-En-revisión" };
+
+function Conexion({ red, sigla, estado, children }: { red: string; sigla: string; estado: "ok" | "no" | "mano" | "error"; children: React.ReactNode }) {
+  const txt = { ok: "Conectado", no: "Sin conectar", mano: "A mano", error: "Error" }[estado];
+  return (
+    <div className={`conex conex-${estado}`}>
+      <div className="conex-top">
+        <span className="conex-sigla mono">{sigla}</span>
+        <b>{red}</b>
+        <span className="conex-estado"><span className="dot" />{txt}</span>
+      </div>
+      {children}
+    </div>
+  );
+}
 
 export default async function Publicacion({ searchParams }: { searchParams: Promise<{ yt?: string }> }) {
   const u = await socioActual();
@@ -18,64 +33,88 @@ export default async function Publicacion({ searchParams }: { searchParams: Prom
   const [meta, yt, filas, listas] = await Promise.all([
     cuentasMeta().then((c) => ({ ok: true as const, c }), (e) => ({ ok: false as const, error: (e as Error).message })),
     ytConectado(),
-    db.publicacionRed.findMany({ include: { pieza: true }, orderBy: { updatedAt: "desc" }, take: 40 }),
+    db.publicacionRed.findMany({ include: { pieza: true }, orderBy: { updatedAt: "desc" }, take: 70 }),
     piezasParaPublicar(),
   ]);
   const manuales = filas.filter((f) => f.estado === "MANUAL");
+  const publicados = filas.filter((f) => f.estado === "PUBLICADO").length;
+  const errores = filas.filter((f) => f.estado === "ERROR").length;
+
   return (
-    <section>
-      <h1>Publicación automática</h1>
-      <p className="lead">Todos los días a las 19:00 (hora de Ecuador) se publican las piezas con el video final aprobado y fecha de hoy o anterior. Instagram, Facebook y YouTube salen solos; TikTok llega como aviso para subirlo a mano.</p>
+    <section className="pub">
+      <header className="pub-cab">
+        <div>
+          <h1>Publicación automática</h1>
+          <p className="lead">Todos los días a las <b>19:00</b> (hora de Ecuador) salen las piezas con el video final aprobado y fecha de hoy o anterior. TikTok llega como aviso para subirlo a mano.</p>
+        </div>
+        <div className="pub-reloj">
+          <span className="mono-lbl">Próxima salida</span>
+          <b className="mono">19:00</b>
+          <small>{listas.length ? `${listas.length} pieza${listas.length > 1 ? "s" : ""} en cola` : "Nada en cola"}</small>
+        </div>
+      </header>
       {avisoYt && <p className="ok" role="status">{avisoYt}</p>}
 
-      <div className="cards" style={{ marginBottom: 24 }}>
-        <div className="card"><h3>Instagram y Facebook</h3>
-          {meta.ok
-            ? <p className="ev-meta">Conectado: página «{meta.c.pagina}»{meta.c.ig ? ` · Instagram @${meta.c.ig}` : " · sin Instagram vinculado"}</p>
-            : <p className="err">{meta.error}</p>}
+      <div className="conexiones">
+        <Conexion red="Instagram" sigla="IG" estado={!meta.ok ? "error" : meta.c.ig ? "ok" : "no"}>
+          <p className="ev-meta">{meta.ok ? (meta.c.ig ? `@${meta.c.ig}` : "Sin cuenta de Instagram vinculada a la página.") : meta.error}</p>
+        </Conexion>
+        <Conexion red="Facebook" sigla="FB" estado={meta.ok ? "ok" : "error"}>
+          <p className="ev-meta">{meta.ok ? `Página «${meta.c.pagina}»` : meta.error}</p>
+        </Conexion>
+        <Conexion red="YouTube Shorts" sigla="YT" estado={yt ? "ok" : "no"}>
+          <p className="ev-meta">{yt ? `${yt.detalle} · desde ${fmt(yt.actualizado, u.zonaHoraria)}` : "Conecta el canal para publicar Shorts."}</p>
+          <a className="btn ghost conex-btn" href="/api/youtube/conectar">{yt ? "Volver a conectar" : "Conectar YouTube"}</a>
+        </Conexion>
+        <Conexion red="TikTok" sigla="TT" estado="mano">
+          <p className="ev-meta">Hasta que TikTok apruebe la auditoría de la app: a las 19:00 llega un WhatsApp y el video y el texto están en la ficha.</p>
+        </Conexion>
+      </div>
+
+      <div className="dos">
+        <div className="panel">
+          <div className="panel-tit"><h2>Hoy en cola</h2><span className="hint">{listas.length}</span></div>
+          {listas.length ? (
+            <ul className="pub-cola">
+              {listas.map((p) => (
+                <li key={p.id}><span className="mono">{fdia(p.fechaPublicacion)}</span><Link href={`/pieza/${p.id}`}>{p.titulo}</Link></li>
+              ))}
+            </ul>
+          ) : <p className="empty">Nada pendiente: no hay videos aprobados con fecha de hoy o anterior sin publicar.</p>}
         </div>
-        <div className="card"><h3>YouTube</h3>
-          {yt ? <p className="ev-meta">Conectado: {yt.detalle} (desde {fmt(yt.actualizado, u.zonaHoraria)})</p> : <p className="ev-meta">Sin conectar.</p>}
-          <a className="btn ghost" href="/api/youtube/conectar" style={{ textAlign: "center", textDecoration: "none" }}>{yt ? "Volver a conectar" : "Conectar YouTube"}</a>
-        </div>
-        <div className="card"><h3>TikTok</h3>
-          <p className="ev-meta">A mano hasta que TikTok apruebe la auditoría de la app. A las 19:00 llega un WhatsApp; el video y el texto están en la ficha.</p>
+        <div className="panel">
+          <div className="panel-tit"><h2>Para subir a mano</h2><span className="hint">{manuales.length}</span></div>
+          {manuales.length ? (
+            <ul className="pub-cola">
+              {manuales.map((f) => (
+                <li key={f.id}><span className="tag">{redN(f.red)}</span><Link href={`/pieza/${f.piezaId}`}>{f.pieza.titulo}</Link><span className="mono hint">{fdia(f.pieza.fechaPublicacion)}</span></li>
+              ))}
+            </ul>
+          ) : <p className="empty">Nada que subir a mano.</p>}
+          {manuales.length > 0 && <p className="hint">Abre la ficha, descarga el video, copia el texto y registra el enlace en «Registrar avance».</p>}
         </div>
       </div>
 
-      {manuales.length > 0 && (
-        <>
-          <h2>Para subir a mano</h2>
-          <ul className="timeline" style={{ marginBottom: 24 }}>
-            {manuales.map((f) => (
-              <li key={f.id} className="s-En-revisión"><div className="when">{fdia(f.pieza.fechaPublicacion)}</div><div className="rail"><i /></div>
-                <div><div className="ev-head">{redN(f.red)} · <Link href={`/pieza/${f.piezaId}`}>{f.pieza.titulo}</Link></div>
-                  <div className="ev-meta">Abre la ficha, descarga el video, copia el texto y registra el enlace en «Registrar avance».</div></div></li>
-            ))}
-          </ul>
-        </>
-      )}
-
-      <h2>Hoy en cola ({listas.length})</h2>
-      {listas.length ? <ul style={{ margin: "0 0 24px", paddingLeft: 18 }}>{listas.map((p) => <li key={p.id}><Link href={`/pieza/${p.id}`}>{p.titulo}</Link> · {fdia(p.fechaPublicacion)}</li>)}</ul>
-        : <p className="empty" style={{ marginBottom: 24 }}>Nada pendiente: no hay videos aprobados con fecha de hoy o anterior sin publicar.</p>}
-
-      <h2>Últimos intentos</h2>
-      <div className="tbl-wrap">
-        <table>
-          <thead><tr><th>Pieza</th><th>Red</th><th>Estado</th><th>Detalle</th><th>Actualizado</th></tr></thead>
-          <tbody>
-            {filas.length ? filas.map((f) => (
-              <tr key={f.id}>
-                <td><Link href={`/pieza/${f.piezaId}`}>{f.pieza.titulo}</Link></td>
-                <td>{redN(f.red)}</td>
-                <td><span className={`pill ${CLS[f.estado]}`}><span className="dot" />{ESTADO[f.estado]}</span></td>
-                <td style={{ minWidth: 200 }}>{f.enlace ? <a className="ev-link" href={f.enlace} target="_blank" rel="noopener noreferrer">ver publicación</a> : f.error ? <span className="err">{f.error}{f.estado === "ERROR" ? ` (intento ${f.intentos} de 3)` : ""}</span> : "—"}</td>
-                <td className="mono">{fmt(f.updatedAt, u.zonaHoraria)}</td>
-              </tr>
-            )) : <tr><td colSpan={5} className="empty">Todavía no hay publicaciones automáticas.</td></tr>}
-          </tbody>
-        </table>
+      <div className="panel">
+        <div className="panel-tit">
+          <h2>Últimos intentos</h2>
+          <span className="pub-totales"><span className="pill s-Listo"><span className="dot" />{publicados} publicados</span>{errores > 0 && <span className="pill s-Rechazado"><span className="dot" />{errores} con error</span>}</span>
+        </div>
+        <TablaPaginada
+          etiqueta="últimos intentos"
+          cabecera={<thead><tr><th>Pieza</th><th>Red</th><th>Estado</th><th>Detalle</th><th>Actualizado</th></tr></thead>}
+          vacio={<tr><td colSpan={5} className="empty">Todavía no hay publicaciones automáticas.</td></tr>}
+        >
+          {filas.map((f) => (
+            <tr key={f.id}>
+              <td><Link href={`/pieza/${f.piezaId}`}>{f.pieza.titulo}</Link></td>
+              <td>{redN(f.red)}</td>
+              <td><span className={`pill ${CLS[f.estado]}`}><span className="dot" />{ESTADO[f.estado]}</span></td>
+              <td style={{ minWidth: 200 }}>{f.enlace ? <a className="ev-link" href={f.enlace} target="_blank" rel="noopener noreferrer">ver publicación</a> : f.error ? <span className="err">{f.error}{f.estado === "ERROR" ? ` (intento ${f.intentos} de 3)` : ""}</span> : "—"}</td>
+              <td className="mono">{fmt(f.updatedAt, u.zonaHoraria)}</td>
+            </tr>
+          ))}
+        </TablaPaginada>
       </div>
     </section>
   );

@@ -8,13 +8,30 @@ import type { TipoPieza } from "@prisma/client";
 export default async function Nueva() {
   await socioActual();
   const users = await db.user.findMany();
-  const etapasTxt = Object.fromEntries((Object.keys(TIPO_N) as TipoPieza[]).map((t) =>
+  const tipos = Object.keys(TIPO_N) as TipoPieza[];
+  const etapasTxt = Object.fromEntries(tipos.map((t) =>
     [t, ETAPAS[t].map((e) => `${e.n} (${nombreGrupo(e.grupo, users)})`).join(" → ")])) as Record<TipoPieza, string>;
   return (
-    <section>
+    <section className="nueva">
       <h1>Nueva pieza</h1>
       <p className="lead">Agrega al calendario un video, una imagen o un carrusel. Las etapas se arman solas según el tipo.</p>
-      <FormNueva etapasTxt={etapasTxt} />
+      <div className="nueva-grid">
+        <FormNueva etapasTxt={etapasTxt} />
+        <aside className="panel nueva-lado">
+          <span className="mono-lbl">Cómo avanza cada tipo</span>
+          {tipos.map((t) => (
+            <div key={t} className="nueva-tipo">
+              <b>{TIPO_N[t]}</b>
+              <ol className="nueva-flujo">
+                {ETAPAS[t].map((e, i) => (
+                  <li key={e.k}><span className="mono">{String(i + 1).padStart(2, "0")}</span>{e.n}<small>{nombreGrupo(e.grupo, users)}{e.aprueba ? " · se aprueba" : ""}</small></li>
+                ))}
+              </ol>
+            </div>
+          ))}
+          <p className="hint">Claude toma sola las etapas de idea, guion, voz y video a la 1:23; a los socios solo les llega lo que hay que aprobar.</p>
+        </aside>
+      </div>
     </section>
   );
 }
