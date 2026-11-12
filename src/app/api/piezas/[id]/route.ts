@@ -11,11 +11,14 @@ import { actual, estadoEtapa, redesDe } from "@/lib/estado";
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   if (!(await botDesdeToken(req))) return json({ error: "Token no válido." }, 401);
   const id = Number((await params).id);
-  const p = await db.pieza.findUnique({ where: { id }, include: { eventos: { include: { usuario: true }, orderBy: { createdAt: "asc" } } } });
+  const p = await db.pieza.findUnique({ where: { id }, include: { eventos: { include: { usuario: true }, orderBy: { createdAt: "asc" } }, espacio: true } });
   if (!p) return json({ error: "La pieza no existe." }, 404);
-  const cur = actual(p);
+  const cur = actual(p), e = p.espacio;
   return json({
     id: p.id, titulo: p.titulo, tipo: p.tipo, tipoNombre: TIPO_N[p.tipo], fechaPublicacion: p.fechaPublicacion.toISOString().slice(0, 10),
+    // Perfil editorial del espacio: cómo escribir, qué estilo visual y qué música usar.
+    espacio: { id: e.id, slug: e.slug, nombre: e.nombre, nicho: e.nicho, publico: e.publico, promesa: e.promesa, idioma: e.idioma, tono: e.tono,
+      estilo: e.estilo, musica: e.musica, formatos: e.formatos, fuentes: e.fuentes, hashtags: e.hashtags, vozPropia: !!e.voz },
     formato: p.formato, duracionSeg: p.duracionSeg, laminas: p.laminas, serie: p.serie, parte: p.parte, carpetaDrive: p.carpetaDrive, redes: redesDe(p),
     etapaActual: cur ? { clave: cur.et.k, nombre: cur.et.n, estado: cur.s, estadoNombre: ESTADO_N[cur.s] } : null,
     etapas: ETAPAS[p.tipo].map((e) => {

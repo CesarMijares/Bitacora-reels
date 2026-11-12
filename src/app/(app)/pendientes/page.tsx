@@ -3,13 +3,14 @@ import { db } from "@/lib/db";
 import { TIPO_N } from "@/lib/etapas";
 import { actual, atrasado, fdia, miembros, nombreGrupo, tomadoPor } from "@/lib/estado";
 import { piezasConEventos, socioActual } from "@/lib/sesion";
+import { espacioActivo } from "@/lib/espacios";
 import { Pill, RedesChips } from "@/components/ui";
 
 export const dynamic = "force-dynamic";
 
 export default async function Pendientes() {
   const u = await socioActual();
-  const [ps, users] = await Promise.all([piezasConEventos(), db.user.findMany()]);
+  const [ps, users] = await Promise.all([piezasConEventos((await espacioActivo()).id), db.user.findMany()]);
   const items = ps.flatMap((p) => {
     const cur = actual(p);
     if (!cur) return [];

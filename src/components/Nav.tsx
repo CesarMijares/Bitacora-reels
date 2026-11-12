@@ -12,6 +12,8 @@ const I = {
   publicacion: <path d="M5 12h14M13 6l6 6-6 6" />,
   avisos: <><path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8" /><path d="M10 20a2 2 0 0 0 4 0" /></>,
   metricas: <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />,
+  monetizacion: <><circle cx="12" cy="12" r="9" /><path d="M15 9.5c-.5-1-1.6-1.5-3-1.5-1.7 0-3 .8-3 2s1.3 1.7 3 2 3 .8 3 2-1.3 2-3 2c-1.4 0-2.5-.5-3-1.5M12 6.5v11" /></>,
+  espacios: <><rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /><path d="M17.5 14v7M14 17.5h7" /></>,
 };
 
 const LINKS = [
@@ -24,6 +26,8 @@ const LINKS = [
   ["/publicacion", "Publicación", I.publicacion],
   ["/avisos", "Avisos", I.avisos],
   ["/metricas", "Métricas", I.metricas],
+  ["/monetizacion", "Monetización", I.monetizacion],
+  ["/espacios", "Espacios", I.espacios],
 ] as const;
 
 export function Nav({ porAprobar = 0 }: { porAprobar?: number }) {

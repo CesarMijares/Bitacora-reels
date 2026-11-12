@@ -6,6 +6,7 @@ import type { AvisoModo, Estado, Red, TipoPieza } from "@prisma/client";
 import { db } from "@/lib/db";
 import { corregirPublicacion, registrarAvance } from "@/lib/registrar";
 import { socioActual } from "@/lib/sesion";
+import { espacioActivo } from "@/lib/espacios";
 import { REDES, esVideo } from "@/lib/etapas";
 
 export type Res = { ok?: string; error?: string } | null;
@@ -56,20 +57,21 @@ export async function accionNuevaPieza(_: Res, f: FormData): Promise<Res> {
   const tipo = d.tipo as TipoPieza;
   const redes = d.redes.filter((x) => esVideo(tipo) || !REDES.find((y) => y.k === x)?.soloVideo) as Red[];
   if (!redes.length) return { error: "YouTube Shorts solo admite video: elige otra red." };
+  const esp = await espacioActivo();
   const sp = d.serie?.match(/^(.*?)\s+(\S+)$/);
   const p = await db.pieza.create({
     data: {
       titulo: d.titulo, tipo, redes, formato: d.formato, fechaPublicacion: new Date(d.fecha + "T00:00:00Z"),
       duracionSeg: esVideo(tipo) ? d.medida ?? 60 : null, laminas: tipo === "CARRUSEL" ? d.medida ?? 7 : null,
-      serie: sp?.[1] ?? null, parte: sp?.[2] ?? null, creadoPorId: u.id,
+      serie: sp?.[1] ?? null, parte: sp?.[2] ?? null, creadoPorId: u.id, espacioId: esp.id,
     },
   });
   // Aviso de tema parecido
   const palabras = d.titulo.toLowerCase().split(/\W+/).filter((w) => w.length > 4);
-  const otras = await db.pieza.findMany({ where: { id: { not: p.id } }, select: { titulo: true } });
+  const otras = await db.pieza.findMany({ where: { id: { not: p.id }, espacioId: esp.id }, select: { titulo: true } });
   const par = otras.find((o) => palabras.filter((w) => o.titulo.toLowerCase().includes(w)).length >= 2);
   revalidatePath("/", "layout");
-  return { ok: `Agregada «${p.titulo}».${par ? ` Ojo: se parece a «${par.titulo}».` : ""}` };
+  return { ok: `Agregada a ${esp.nombre}: «${p.titulo}».${par ? ` Ojo: se parece a «${par.titulo}».` : ""}` };
 }
 
 // Edición de los datos de una pieza. El tipo no se edita: de él dependen las etapas y la bitácora.

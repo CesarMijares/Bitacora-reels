@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { ESTADO_N, ETAPAS, REDES, TIPO_N, esVideo } from "@/lib/etapas";
 import { actual, atrasado, estadoEtapa, fdia, fmt, porAprobar, quien, redesDe, tzNombre, ultimo, type PiezaE } from "@/lib/estado";
 import { piezasConEventos, socioActual } from "@/lib/sesion";
+import { espacioActivo } from "@/lib/espacios";
 import { Pill, RedesChips, cls } from "@/components/ui";
 import { ListaPaginada, TablaPaginada } from "@/components/Paginado";
 
@@ -39,7 +40,7 @@ export default async function Tablero({ searchParams }: { searchParams: Promise<
   const u = await socioActual();
   const tz = u.zonaHoraria;
   const { tipo, red, ver } = await searchParams;
-  const [todas, users] = await Promise.all([piezasConEventos(), db.user.findMany()]);
+  const [todas, users] = await Promise.all([piezasConEventos((await espacioActivo()).id), db.user.findMany()]);
 
   const aprobar = porAprobar(todas);
   const abiertas = todas.filter((p) => actual(p) !== null);

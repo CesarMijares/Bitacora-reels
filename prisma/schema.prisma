@@ -79,6 +79,32 @@ model User {
   cambios        CambioPieza[]
 }
 
+// Un espacio por nicho: sus cuentas, su estilo y su ritmo de producción.
+model Espacio {
+  id          Int      @id @default(autoincrement())
+  slug        String   @unique @db.VarChar(40)
+  nombre      String   @db.VarChar(80)
+  nicho       String   @db.VarChar(160)
+  publico     String   @default("") @db.VarChar(200)
+  promesa     String   @default("") @db.VarChar(300)
+  idioma      String   @default("Español latino") @db.VarChar(40)
+  tono        String   @default("") @db.VarChar(60)
+  estilo      String   @default("cosmos") @db.VarChar(40) // estilo visual del motor
+  voz         String   @default("") @db.VarChar(80) // ID de voz de ElevenLabs (vacío = la de Vercel)
+  musica      String   @default("") @db.VarChar(60)
+  formatos    Json // ["Dato curioso", "Mito", ...]
+  fuentes     String   @db.Text
+  hashtags    String   @default("") @db.VarChar(300)
+  reelsPorDia Int      @default(1)
+  videoLargo  String   @default("no") @db.VarChar(20)
+  fbPageId    String?  @db.VarChar(40) // página de Facebook (y su Instagram vinculado)
+  checklist   Json? // revisión de contenido auténtico: { clave: true }
+  activo      Boolean  @default(true)
+  createdAt   DateTime @default(now()) @db.DateTime(3)
+
+  piezas Pieza[]
+}
+
 model Pieza {
   id               Int       @id @default(autoincrement())
   titulo           String    @db.VarChar(200)
@@ -93,6 +119,8 @@ model Pieza {
   carpetaDrive     String?   @db.VarChar(500)
   // Textos de publicación por red: { INSTAGRAM, FACEBOOK, TIKTOK: "texto", YOUTUBE: { titulo, descripcion } }
   textos           Json?
+  espacioId        Int       @default(1)
+  espacio          Espacio   @relation(fields: [espacioId], references: [id])
   creadoPorId      String
   creadoPor        User      @relation("PiezaCreador", fields: [creadoPorId], references: [id])
   createdAt        DateTime  @default(now()) @db.DateTime(3)
@@ -102,6 +130,7 @@ model Pieza {
   publicaciones  PublicacionRed[]
 
   @@index([fechaPublicacion])
+  @@index([espacioId])
 }
 
 model Evento {

@@ -2,6 +2,7 @@ import { db } from "@/lib/db";
 import { ESTADO_N, ETAPAS, TIPO_N, redN } from "@/lib/etapas";
 import { actual, cuandoPub, esCorreccion, estadoEtapa, fdia, fmt, nombreGrupo, pubInfo, publicadas, redesDe, tzNombre, utcALocal } from "@/lib/estado";
 import { piezasConEventos, socioActual } from "@/lib/sesion";
+import { espacioActivo } from "@/lib/espacios";
 import { FormRegistrar, type PiezaForm } from "@/components/FormRegistrar";
 
 export const dynamic = "force-dynamic";
@@ -9,7 +10,7 @@ export const dynamic = "force-dynamic";
 export default async function Registrar({ searchParams }: { searchParams: Promise<{ pieza?: string }> }) {
   const u = await socioActual();
   const { pieza } = await searchParams;
-  const [ps, users] = await Promise.all([piezasConEventos(), db.user.findMany()]);
+  const [ps, users] = await Promise.all([piezasConEventos((await espacioActivo()).id), db.user.findMany()]);
   const data: PiezaForm[] = ps.map((p) => {
     const P = publicadas(p), cur = actual(p);
     return {

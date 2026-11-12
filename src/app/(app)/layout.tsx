@@ -4,21 +4,27 @@ import { porAprobar } from "@/lib/estado";
 import { Nav } from "@/components/Nav";
 import { Marca } from "@/components/Marca";
 import { Lateral } from "@/components/Lateral";
+import { SelectorEspacio } from "@/components/SelectorEspacio";
+import { espacioActivo, listaEspacios } from "@/lib/espacios";
+import { siglas } from "@/lib/espacios-datos";
+import { accionCambiarEspacio } from "./espacios/acciones";
 
 const iniciales = (n?: string | null) => (n ?? "?").split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]!.toUpperCase()).join("");
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const u = await socioActual();
-  const pendientes = porAprobar(await piezasConEventos()).length;
+  const [esp, lista, todas] = await Promise.all([espacioActivo(), listaEspacios(), piezasConEventos()]);
+  const pend = porAprobar(todas);
+  const pendDe = (id: number) => pend.filter((i) => i.p.espacioId === id).length;
+  const opciones = lista.filter((e) => e.activo).map((e) => ({ id: e.id, nombre: e.nombre, nicho: e.nicho, siglas: siglas(e.nombre), pendientes: pendDe(e.id) }));
+  const activo = opciones.find((o) => o.id === esp.id) ?? { id: esp.id, nombre: esp.nombre, nicho: esp.nicho, siglas: siglas(esp.nombre), pendientes: pendDe(esp.id) };
+  const pendientes = activo.pendientes;
   return (
     <div className="app">
       <Lateral>
         <div className="side-top">
           <Marca />
-          <div className="espacio" title="Espacio de trabajo: Reels 3D">
-            <span className="espacio-ico">R3</span>
-            <span className="espacio-txt"><b>Reels 3D</b><small>Espacio de trabajo</small></span>
-          </div>
+          <SelectorEspacio activo={activo} opciones={opciones} cambiar={accionCambiarEspacio} />
         </div>
         <Nav porAprobar={pendientes} />
         <div className="side-pie">

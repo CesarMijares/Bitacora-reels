@@ -2,6 +2,7 @@ import Link from "next/link";
 import { db } from "@/lib/db";
 import { fdia, fmt } from "@/lib/estado";
 import { socioActual } from "@/lib/sesion";
+import { espacioActivo, pageIdDe } from "@/lib/espacios";
 import { cuentasMeta } from "@/lib/publicar/meta";
 import { ytConectado } from "@/lib/publicar/youtube";
 import { piezasParaPublicar } from "@/lib/publicar";
@@ -31,11 +32,12 @@ function Conexion({ red, k, estado, children }: { red: string; k: Red; estado: "
 export default async function Publicacion({ searchParams }: { searchParams: Promise<{ yt?: string }> }) {
   const u = await socioActual();
   const { yt: avisoYt } = await searchParams;
+  const esp = await espacioActivo();
   const [meta, yt, filas, listas] = await Promise.all([
-    cuentasMeta().then((c) => ({ ok: true as const, c }), (e) => ({ ok: false as const, error: (e as Error).message })),
-    ytConectado(),
-    db.publicacionRed.findMany({ include: { pieza: true }, orderBy: { updatedAt: "desc" }, take: 70 }),
-    piezasParaPublicar(),
+    cuentasMeta(pageIdDe(esp)).then((c) => ({ ok: true as const, c }), (e) => ({ ok: false as const, error: (e as Error).message })),
+    ytConectado(esp.id),
+    db.publicacionRed.findMany({ where: { pieza: { espacioId: esp.id } }, include: { pieza: true }, orderBy: { updatedAt: "desc" }, take: 70 }),
+    piezasParaPublicar(esp.id),
   ]);
   const manuales = filas.filter((f) => f.estado === "MANUAL");
   const publicados = filas.filter((f) => f.estado === "PUBLICADO").length;
@@ -45,7 +47,7 @@ export default async function Publicacion({ searchParams }: { searchParams: Prom
     <section className="pub">
       <header className="pub-cab">
         <div>
-          <h1>Publicación automática</h1>
+          <h1>Publicación automática · {esp.nombre}</h1>
           <p className="lead">Todos los días a las <b>19:00</b> (hora de Ecuador) salen las piezas con el video final aprobado y fecha de hoy o anterior. TikTok llega como aviso para subirlo a mano.</p>
         </div>
         <div className="pub-reloj">
@@ -65,7 +67,7 @@ export default async function Publicacion({ searchParams }: { searchParams: Prom
         </Conexion>
         <Conexion red="YouTube Shorts" k="YOUTUBE" estado={yt ? "ok" : "no"}>
           <p className="ev-meta">{yt ? `${yt.detalle} · desde ${fmt(yt.actualizado, u.zonaHoraria)}` : "Conecta el canal para publicar Shorts."}</p>
-          <a className="btn ghost conex-btn" href="/api/youtube/conectar">{yt ? "Volver a conectar" : "Conectar YouTube"}</a>
+          <a className="btn ghost conex-btn" href={`/api/youtube/conectar?espacio=${esp.id}`}>{yt ? "Volver a conectar" : "Conectar YouTube"}</a>
           <p className="conex-legal">
             Usa los YouTube API Services. Al conectar aceptas los{" "}
             <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener noreferrer">Términos de YouTube</a> y la{" "}

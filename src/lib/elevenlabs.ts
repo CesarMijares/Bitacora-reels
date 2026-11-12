@@ -4,8 +4,9 @@
  */
 export type Alineacion = { characters: string[]; character_start_times_seconds: number[]; character_end_times_seconds: number[] };
 
-export async function generarVoz(texto: string) {
-  const key = process.env.ELEVENLABS_API_KEY, voz = process.env.ELEVENLABS_VOICE_ID;
+/** vozEspacio: ID de voz del espacio; si está vacío se usa ELEVENLABS_VOICE_ID. */
+export async function generarVoz(texto: string, vozEspacio?: string) {
+  const key = process.env.ELEVENLABS_API_KEY, voz = vozEspacio || process.env.ELEVENLABS_VOICE_ID;
   if (!key || !voz) throw new Error("Faltan ELEVENLABS_API_KEY o ELEVENLABS_VOICE_ID en las variables de Vercel.");
   const modelo = process.env.ELEVENLABS_MODEL || "eleven_multilingual_v2";
   const formato = process.env.ELEVENLABS_FORMAT || "mp3_44100_192";

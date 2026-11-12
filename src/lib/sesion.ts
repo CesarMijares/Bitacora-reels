@@ -11,8 +11,10 @@ export async function socioActual() {
   return u;
 }
 
-export const piezasConEventos = () =>
+/** Piezas con su bitácora; con espacioId, solo las de ese espacio. */
+export const piezasConEventos = (espacioId?: number) =>
   db.pieza.findMany({
+    where: espacioId ? { espacioId } : undefined,
     include: { eventos: { include: { usuario: true }, orderBy: { createdAt: "asc" } } },
     orderBy: { fechaPublicacion: "asc" },
   });

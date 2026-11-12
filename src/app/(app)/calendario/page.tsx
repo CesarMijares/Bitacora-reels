@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ESTADO_N, TIPO_N } from "@/lib/etapas";
 import { actual, atrasado } from "@/lib/estado";
 import { piezasConEventos, socioActual } from "@/lib/sesion";
+import { espacioActivo } from "@/lib/espacios";
 import { RedesChips, cls } from "@/components/ui";
 
 export const dynamic = "force-dynamic";
@@ -22,7 +23,7 @@ export default async function Calendario({ searchParams }: { searchParams: Promi
   const ant = mesClave(new Date(Date.UTC(y, m - 2, 1))), sig = mesClave(new Date(Date.UTC(y, m, 1)));
   const titulo = new Intl.DateTimeFormat("es-EC", { timeZone: "UTC", month: "long", year: "numeric" }).format(inicio);
 
-  const ps = (await piezasConEventos()).filter((p) => mesClave(p.fechaPublicacion) === mesClave(inicio));
+  const ps = (await piezasConEventos((await espacioActivo()).id)).filter((p) => mesClave(p.fechaPublicacion) === mesClave(inicio));
   const porDia = new Map<string, typeof ps>();
   for (const p of ps.sort((a, b) => +a.fechaPublicacion - +b.fechaPublicacion)) {
     const k = clave(p.fechaPublicacion);

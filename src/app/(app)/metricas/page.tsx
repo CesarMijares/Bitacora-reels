@@ -2,6 +2,7 @@ import { db } from "@/lib/db";
 import { ETAPAS, REDES, TIPO_N } from "@/lib/etapas";
 import { actual, atrasado, publicadas, redesDe } from "@/lib/estado";
 import { piezasConEventos, socioActual } from "@/lib/sesion";
+import { espacioActivo } from "@/lib/espacios";
 import type { TipoPieza } from "@prisma/client";
 import { RedNombre } from "@/components/RedIcono";
 
@@ -15,7 +16,7 @@ function Barras({ filas, sufijo = "", tono = "accent" }: { filas: [string, numbe
 
 export default async function Metricas() {
   await socioActual();
-  const [ps, users, nEv] = await Promise.all([piezasConEventos(), db.user.findMany(), db.evento.count()]);
+  const [ps, users, nEv] = await Promise.all([piezasConEventos((await espacioActivo()).id), db.user.findMany(), db.evento.count()]);
   const durs: Record<string, number[]> = {};
   for (const p of ps) for (const et of ETAPAS[p.tipo]) {
     const evs = p.eventos.filter((e) => e.etapa === et.k);

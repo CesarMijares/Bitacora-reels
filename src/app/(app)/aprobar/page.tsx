@@ -2,6 +2,7 @@ import Link from "next/link";
 import { SIN_ENLACE, TIPO_N } from "@/lib/etapas";
 import { atrasado, fdia, fmt, porAprobar } from "@/lib/estado";
 import { piezasConEventos, socioActual } from "@/lib/sesion";
+import { espacioActivo } from "@/lib/espacios";
 import { Entregable, RedesChips, cls } from "@/components/ui";
 import { FormAprobar, FormAprobarIdeas } from "@/components/FormAprobar";
 import { Carrusel } from "@/components/Carrusel";
@@ -12,7 +13,7 @@ export const dynamic = "force-dynamic";
 export default async function PorAprobar({ searchParams }: { searchParams: Promise<{ id?: string }> }) {
   const u = await socioActual();
   const { id } = await searchParams;
-  const todos = porAprobar(await piezasConEventos());
+  const todos = porAprobar(await piezasConEventos((await espacioActivo()).id));
   // Ideas primero; dentro de cada grupo, lo que se publica antes
   const items = [...todos].sort((a, b) => Number(b.et.k === "idea") - Number(a.et.k === "idea") || +a.p.fechaPublicacion - +b.p.fechaPublicacion);
   const ideasAjenas = items.filter((i) => i.et.k === "idea" && i.envio.usuarioId !== u.id).map((i) => i.p.id);

@@ -11,13 +11,14 @@ import { FormAprobar } from "@/components/FormAprobar";
 import { FormTextos } from "@/components/FormTextos";
 import { GuionPrevia, esGuionJson } from "@/components/GuionPrevia";
 import { textoPara } from "@/lib/publicar";
+import { hashtagsDe } from "@/lib/espacios";
 
 export const dynamic = "force-dynamic";
 
 export default async function Ficha({ params }: { params: Promise<{ id: string }> }) {
   const u = await socioActual();
   const { id } = await params;
-  const p = await db.pieza.findUnique({ where: { id: Number(id) }, include: { eventos: { include: { usuario: true }, orderBy: { createdAt: "asc" } }, cambios: { include: { usuario: true }, orderBy: { createdAt: "desc" } } } });
+  const p = await db.pieza.findUnique({ where: { id: Number(id) }, include: { eventos: { include: { usuario: true }, orderBy: { createdAt: "asc" } }, cambios: { include: { usuario: true }, orderBy: { createdAt: "desc" } }, espacio: true } });
   if (!p) notFound();
   const [users, filas] = await Promise.all([db.user.findMany(), db.publicacionRed.findMany({ where: { piezaId: p.id } })]);
   const cur = actual(p), late = atrasado(p), I = pubInfo(p), rev = porAprobar([p])[0];
@@ -126,6 +127,7 @@ export default async function Ficha({ params }: { params: Promise<{ id: string }
           <div className="panel">
             <h2>Datos de la pieza</h2>
             <dl className="kv">
+              <dt>Espacio</dt><dd><Link className="ev-link" href={`/espacios/${p.espacio.id}`}>{p.espacio.nombre}</Link></dd>
               <dt>Tipo</dt><dd>{TIPO_N[p.tipo]}</dd>
               <dt>Formato</dt><dd>{p.formato} · {medida}</dd>
               {p.serie && <><dt>Serie</dt><dd>{p.serie} · parte {p.parte}</dd></>}
@@ -138,7 +140,7 @@ export default async function Ficha({ params }: { params: Promise<{ id: string }
           {esVideo(p.tipo) && (() => {
             const tt = redesDe(p).includes("TIKTOK") && !I.TIKTOK && estadoEtapa(p, "video").s === "LISTO";
             const final = [...p.eventos].reverse().find((e) => e.etapa === "video" && e.enlace)?.enlace;
-            const t = (red: Parameters<typeof textoPara>[1]) => textoPara(p, red);
+            const t = (red: Parameters<typeof textoPara>[1]) => textoPara(p, red, hashtagsDe(p.espacio));
             return (
               <>
                 {tt && final && (

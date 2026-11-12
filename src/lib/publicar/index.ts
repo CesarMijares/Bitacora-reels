@@ -11,6 +11,7 @@ import { db } from "@/lib/db";
 import { esVideoSubido, redN } from "@/lib/etapas";
 import { estadoEtapa, publicadas, redesDe, utcALocal, type PiezaE } from "@/lib/estado";
 import { registrarPublicacionAuto } from "@/lib/registrar";
+import { hashtagsDe, pageIdDe } from "@/lib/espacios";
 import { cuentasMeta, fbEstado, fbPublicar, igCrear, igEstado, igPublicar, type CuentasMeta } from "./meta";
 import { ytConectado, ytSubir } from "./youtube";
 
@@ -23,16 +24,16 @@ export type Paso = { pieza: number; titulo: string; red: Red; estado: string; de
 
 const HASHTAGS = "#ciencia #datoscuriosos #curiosidades #reels";
 
-export function textoPara(p: { titulo: string; textos: unknown }, red: Red) {
+export function textoPara(p: { titulo: string; textos: unknown }, red: Red, hashtags = HASHTAGS) {
   const t = (p.textos ?? {}) as Textos;
   if (red === "YOUTUBE") {
     const y: { titulo?: string; descripcion?: string } =
       typeof t.YOUTUBE === "object" && t.YOUTUBE ? t.YOUTUBE : { descripcion: typeof t.YOUTUBE === "string" ? t.YOUTUBE : undefined };
     const titulo = (y.titulo || p.titulo).slice(0, 95);
-    const desc = y.descripcion || `${p.titulo}\n\n${HASHTAGS}`;
+    const desc = y.descripcion || `${p.titulo}\n\n${hashtags}`;
     return { titulo, descripcion: /#shorts/i.test(desc) ? desc : `${desc}\n\n#Shorts` };
   }
-  const txt = typeof t[red] === "string" && t[red] ? String(t[red]) : `${p.titulo}\n\n${HASHTAGS}`;
+  const txt = typeof t[red] === "string" && t[red] ? String(t[red]) : `${p.titulo}\n\n${hashtags}`;
   return { titulo: p.titulo, descripcion: txt };
 }
 
@@ -44,11 +45,11 @@ function archivos(p: PiezaE) {
   return { video: ev.enlace!, portada };
 }
 
-export async function piezasParaPublicar() {
+export async function piezasParaPublicar(espacioId?: number) {
   const hoy = utcALocal(new Date(), "America/Guayaquil").slice(0, 10);
   const ps = await db.pieza.findMany({
-    where: { tipo: "VIDEO_3D", fechaPublicacion: { lte: new Date(`${hoy}T00:00:00Z`) } },
-    include: { eventos: { include: { usuario: true }, orderBy: { createdAt: "asc" } }, publicaciones: true },
+    where: { tipo: "VIDEO_3D", fechaPublicacion: { lte: new Date(`${hoy}T00:00:00Z`) }, ...(espacioId ? { espacioId } : {}) },
+    include: { eventos: { include: { usuario: true }, orderBy: { createdAt: "asc" } }, publicaciones: true, espacio: true },
     orderBy: { fechaPublicacion: "asc" },
   });
   return ps.filter((p) => estadoEtapa(p, "video").s === "LISTO" && archivos(p) && Object.keys(publicadas(p)).length < redesDe(p).length);
@@ -75,17 +76,19 @@ async function fallo(piezaId: number, red: Red, e: unknown) {
 export async function avanzarPublicaciones(limiteMs = 45e3): Promise<{ pasos: Paso[]; pendientes: number }> {
   const t0 = Date.now();
   const pasos: Paso[] = [];
-  let meta: CuentasMeta | null = null, errorMeta: string | null = null;
-  const yt = await ytConectado();
+  const metas = new Map<string, CuentasMeta | string>(); // página → cuentas, o el error al leerlas
+  const yts = new Map<number, boolean>(); // espacio → canal de YouTube conectado
 
   for (const p of await piezasParaPublicar()) {
     const { video, portada } = archivos(p)!;
+    const tags = hashtagsDe(p.espacio), pageId = pageIdDe(p.espacio);
+    if (!yts.has(p.espacioId)) yts.set(p.espacioId, !!(await ytConectado(p.espacioId)));
     const P = publicadas(p);
     for (const red of redesDe(p)) {
       if (P[red] || Date.now() - t0 > limiteMs) continue;
       const fila = p.publicaciones.find((x) => x.red === red);
       const anotar = (estado: string, detalle?: string) => pasos.push({ pieza: p.id, titulo: p.titulo, red, estado, detalle });
-      const texto = textoPara(p, red);
+      const texto = textoPara(p, red, tags);
       try {
         // TikTok y LinkedIn: a mano
         if (MANUALES.includes(red)) {
@@ -98,10 +101,10 @@ export async function avanzarPublicaciones(limiteMs = 45e3): Promise<{ pasos: Pa
         }
 
         if (red === "YOUTUBE") {
-          if (!yt) { anotar("SIN_CONEXION", "YouTube no está conectado"); continue; }
+          if (!yts.get(p.espacioId)) { anotar("SIN_CONEXION", `YouTube no está conectado en «${p.espacio.nombre}»`); continue; }
           if (fila && fila.estado !== "ERROR") continue;
           if (!(await tomar(p.id, red, fila))) continue;
-          const r = await ytSubir(video, texto.titulo, texto.descripcion).catch(async (e) => { throw new Error(await fallo(p.id, red, e)); });
+          const r = await ytSubir(p.espacioId, video, texto.titulo, texto.descripcion).catch(async (e) => { throw new Error(await fallo(p.id, red, e)); });
           await db.publicacionRed.update({ where: { piezaId_red: { piezaId: p.id, red } }, data: { estado: "PUBLICADO", externoId: r.id, enlace: r.enlace } });
           await registrarPublicacionAuto(p.id, red, { enlace: r.enlace, nota: "Publicado automáticamente por la Bitácora." });
           anotar("PUBLICADO", r.enlace);
@@ -109,8 +112,10 @@ export async function avanzarPublicaciones(limiteMs = 45e3): Promise<{ pasos: Pa
         }
 
         // Instagram y Facebook
-        if (!meta && !errorMeta) meta = await cuentasMeta().catch((e) => { errorMeta = (e as Error).message; return null; });
-        if (!meta) { anotar("SIN_CONEXION", errorMeta ?? undefined); continue; }
+        if (!pageId) { anotar("SIN_CONEXION", `«${p.espacio.nombre}» no tiene página de Facebook`); continue; }
+        if (!metas.has(pageId)) metas.set(pageId, await cuentasMeta(pageId).catch((e) => (e as Error).message));
+        const meta = metas.get(pageId)!;
+        if (typeof meta === "string") { anotar("SIN_CONEXION", meta); continue; }
 
         if (!fila || fila.estado === "ERROR") {
           if (!(await tomar(p.id, red, fila))) continue;

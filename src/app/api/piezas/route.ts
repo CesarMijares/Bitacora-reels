@@ -6,15 +6,25 @@ import { actual, estadoEtapa, publicadas, redesDe } from "@/lib/estado";
 import { piezasConEventos } from "@/lib/sesion";
 import { notificar } from "@/lib/registrar";
 
-/** Lista de piezas con su estado actual (para que Claude sepa qué sigue). */
+/** Busca un espacio por id o por slug; sin valor, el primero (Ciencia 3D). */
+async function resolverEspacio(v?: string | number | null) {
+  if (v == null || v === "") return db.espacio.findFirst({ orderBy: { id: "asc" } });
+  return db.espacio.findFirst({ where: typeof v === "number" || /^\d+$/.test(String(v)) ? { id: Number(v) } : { slug: String(v) } });
+}
+
+/** Lista de piezas con su estado actual (para que Claude sepa qué sigue). ?espacio=slug|id filtra por espacio. */
 export async function GET(req: Request) {
   if (!(await botDesdeToken(req))) return json({ error: "Token no válido." }, 401);
-  const ps = await piezasConEventos();
+  const filtro = new URL(req.url).searchParams.get("espacio");
+  const esp = filtro ? await resolverEspacio(filtro) : null;
+  if (filtro && !esp) return json({ error: "El espacio no existe." }, 404);
+  const [ps, espacios] = await Promise.all([piezasConEventos(esp?.id), db.espacio.findMany()]);
+  const E = new Map(espacios.map((e) => [e.id, { id: e.id, slug: e.slug, nombre: e.nombre }]));
   return json(ps.map((p) => {
     const cur = actual(p);
     return {
       id: p.id, titulo: p.titulo, tipo: p.tipo, tipoNombre: TIPO_N[p.tipo], fechaPublicacion: p.fechaPublicacion.toISOString().slice(0, 10),
-      redes: redesDe(p), publicadas: Object.keys(publicadas(p)), carpetaDrive: p.carpetaDrive,
+      espacio: E.get(p.espacioId) ?? null, redes: redesDe(p), publicadas: Object.keys(publicadas(p)), carpetaDrive: p.carpetaDrive,
       etapaActual: cur ? { clave: cur.et.k, nombre: cur.et.n, estado: cur.s, estadoNombre: ESTADO_N[cur.s] } : null,
       etapas: ETAPAS[p.tipo].map((e) => ({ clave: e.k, nombre: e.n, estado: estadoEtapa(p, e.k).s })),
     };
@@ -32,6 +42,7 @@ const Nueva = z.object({
   serie: z.string().optional(),
   parte: z.string().optional(),
   carpetaDrive: z.string().url().optional(),
+  espacio: z.union([z.number().int(), z.string()]).optional(), // id o slug; sin valor, Ciencia 3D
 });
 
 const Lote = z.object({ piezas: z.array(Nueva.extend({ nota: z.string().optional() })).min(1).max(62) });
@@ -51,10 +62,15 @@ export async function POST(req: Request) {
   const lista = esLote ? (b.data as z.infer<typeof Lote>).piezas : [b.data as z.infer<typeof Lote>["piezas"][number]];
 
   const creadas: { id: number; eventoId: number }[] = [];
-  for (const { nota, ...d } of lista) {
+  const cacheEsp = new Map<string, number | null>();
+  for (const { nota, espacio, ...d } of lista) {
+    const k = String(espacio ?? "");
+    if (!cacheEsp.has(k)) cacheEsp.set(k, (await resolverEspacio(espacio))?.id ?? null);
+    const espacioId = cacheEsp.get(k);
+    if (!espacioId) return json({ error: `El espacio «${k}» no existe.`, creadas: creadas.map((c) => c.id) }, 400);
     const redes = esVideo(d.tipo) ? d.redes : d.redes.filter((r) => r !== "YOUTUBE");
     const p = await db.pieza.create({
-      data: { ...d, redes, fechaPublicacion: new Date(d.fechaPublicacion + "T00:00:00Z"), creadoPorId: bot.id },
+      data: { ...d, redes, espacioId, fechaPublicacion: new Date(d.fechaPublicacion + "T00:00:00Z"), creadoPorId: bot.id },
     });
     const ev = await db.evento.create({
       data: { piezaId: p.id, etapa: "idea", usuarioId: bot.id, estadoAnterior: "PENDIENTE", estadoNuevo: "EN_REVISION",

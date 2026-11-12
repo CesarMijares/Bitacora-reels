@@ -1,18 +1,19 @@
 /**
  * YouTube Shorts con la API de datos de YouTube. El permiso del canal (refresh token) se guarda en la tabla
- * Credencial cuando un socio pulsa «Conectar YouTube» en /publicacion. Usa el mismo cliente OAuth del login
+ * Credencial (clave youtube:<espacio>) cuando un socio pulsa «Conectar canal» en un espacio. Usa el mismo cliente OAuth del login
  * (AUTH_GOOGLE_ID y AUTH_GOOGLE_SECRET), con la API de YouTube activada en ese proyecto de Google Cloud.
  */
 import { db } from "@/lib/db";
+import { claveYoutube } from "@/lib/espacios-datos";
 
 export const YT_SCOPES = ["https://www.googleapis.com/auth/youtube.upload", "https://www.googleapis.com/auth/youtube.readonly"];
 const cliente = () => ({ id: process.env.YT_CLIENT_ID || process.env.AUTH_GOOGLE_ID || "", secreto: process.env.YT_CLIENT_SECRET || process.env.AUTH_GOOGLE_SECRET || "" });
 
-export async function ytConectado() {
-  return db.credencial.findUnique({ where: { clave: "youtube" } });
+export async function ytConectado(espacioId: number) {
+  return db.credencial.findUnique({ where: { clave: claveYoutube(espacioId) } });
 }
 
-export async function ytCanjear(code: string, redirect: string) {
+export async function ytCanjear(code: string, redirect: string, espacioId: number) {
   const c = cliente();
   const r = await fetch("https://oauth2.googleapis.com/token", {
     method: "POST",
@@ -22,13 +23,14 @@ export async function ytCanjear(code: string, redirect: string) {
   if (!j.refresh_token) throw new Error(j.error_description ?? "Google no devolvió el permiso permanente. Vuelve a conectar.");
   const ch = await fetch("https://www.googleapis.com/youtube/v3/channels?part=snippet&mine=true", { headers: { Authorization: `Bearer ${j.access_token}` } });
   const nombre = ((await ch.json()) as { items?: { snippet?: { title?: string } }[] }).items?.[0]?.snippet?.title ?? "canal sin nombre";
-  await db.credencial.upsert({ where: { clave: "youtube" }, create: { clave: "youtube", valor: j.refresh_token, detalle: nombre }, update: { valor: j.refresh_token, detalle: nombre } });
+  const clave = claveYoutube(espacioId);
+  await db.credencial.upsert({ where: { clave }, create: { clave, valor: j.refresh_token, detalle: nombre }, update: { valor: j.refresh_token, detalle: nombre } });
   return nombre;
 }
 
-async function accessToken() {
-  const cred = await ytConectado();
-  if (!cred) throw new Error("YouTube no está conectado (Publicación → Conectar YouTube).");
+async function accessToken(espacioId: number) {
+  const cred = await ytConectado(espacioId);
+  if (!cred) throw new Error("YouTube no está conectado en este espacio (Espacios → Configurar → Conectar canal).");
   const c = cliente();
   const r = await fetch("https://oauth2.googleapis.com/token", {
     method: "POST",
@@ -37,15 +39,15 @@ async function accessToken() {
   const j = (await r.json()) as { access_token?: string; error?: string; error_description?: string };
   if (!j.access_token) {
     // Acceso revocado desde la cuenta de Google: se borra el token guardado (política de datos de YouTube API Services).
-    if (j.error === "invalid_grant") await db.credencial.delete({ where: { clave: "youtube" } }).catch(() => {});
+    if (j.error === "invalid_grant") await db.credencial.delete({ where: { clave: cred.clave } }).catch(() => {});
     throw new Error(`YouTube: ${j.error_description ?? j.error ?? "no se pudo renovar el permiso"} (vuelve a conectar el canal).`);
   }
   return j.access_token;
 }
 
 /** Sube el video como Short público. Devuelve el id y el enlace. */
-export async function ytSubir(videoUrl: string, titulo: string, descripcion: string) {
-  const token = await accessToken();
+export async function ytSubir(espacioId: number, videoUrl: string, titulo: string, descripcion: string) {
+  const token = await accessToken(espacioId);
   const v = await fetch(videoUrl);
   if (!v.ok) throw new Error(`No pude leer el video (${v.status}).`);
   const bytes = Buffer.from(await v.arrayBuffer());
@@ -63,4 +65,15 @@ export async function ytSubir(videoUrl: string, titulo: string, descripcion: str
   const j = (await sub.json().catch(() => ({}))) as { id?: string; error?: { message?: string } };
   if (!sub.ok || !j.id) throw new Error(`YouTube subida: ${j.error?.message ?? sub.status}`);
   return { id: j.id, enlace: `https://youtube.com/shorts/${j.id}` };
+}
+
+/** Suscriptores, vistas y videos públicos del canal del espacio (YouTube Data API, sin Analytics). */
+export async function ytEstadisticas(espacioId: number) {
+  const token = await accessToken(espacioId);
+  const r = await fetch("https://www.googleapis.com/youtube/v3/channels?part=statistics,snippet&mine=true", { headers: { Authorization: `Bearer ${token}` } });
+  const j = (await r.json()) as { items?: { snippet?: { title?: string }; statistics?: { subscriberCount?: string; viewCount?: string; videoCount?: string; hiddenSubscriberCount?: boolean } }[]; error?: { message?: string } };
+  const it = j.items?.[0];
+  if (!r.ok || !it) throw new Error(`YouTube: ${j.error?.message ?? "no encontré el canal"}`);
+  const st = it.statistics ?? {};
+  return { canal: it.snippet?.title ?? "", subs: st.hiddenSubscriberCount ? null : Number(st.subscriberCount ?? 0), vistas: Number(st.viewCount ?? 0), videos: Number(st.videoCount ?? 0) };
 }

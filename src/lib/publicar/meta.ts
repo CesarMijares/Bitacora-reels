@@ -1,7 +1,7 @@
 /**
  * Instagram (Reels) y Facebook (Reels de página) con la API Graph de Meta.
  * Usa el token permanente de un usuario del sistema del Business Manager (META_PUBLICAR_TOKEN)
- * y la página de Facebook (FB_PAGE_ID) a la que está vinculada la cuenta profesional de Instagram.
+ * y la página de Facebook de cada espacio, a la que está vinculada su cuenta profesional de Instagram.
  */
 const V = "v21.0";
 const G = `https://graph.facebook.com/${V}`;
@@ -19,18 +19,35 @@ async function graph(ruta: string, params: Record<string, string>, metodo: "GET"
 }
 
 export type CuentasMeta = { pageId: string; pageToken: string; igId: string | null; pagina: string; ig: string | null };
-let cache: { v: CuentasMeta; t: number } | null = null;
+const cache = new Map<string, { v: CuentasMeta; t: number }>();
 
-/** Página de Facebook, su token y la cuenta de Instagram vinculada. */
-export async function cuentasMeta(): Promise<CuentasMeta> {
-  if (cache && Date.now() - cache.t < 10 * 60e3) return cache.v;
-  const token = process.env.META_PUBLICAR_TOKEN, pageId = process.env.FB_PAGE_ID;
-  if (!token || !pageId) throw new Error("Faltan META_PUBLICAR_TOKEN o FB_PAGE_ID en Vercel.");
+/** Página de Facebook de un espacio, su token y la cuenta de Instagram vinculada. */
+export async function cuentasMeta(pageId: string | null): Promise<CuentasMeta> {
+  if (!pageId) throw new Error("Este espacio no tiene página de Facebook (Espacios → Configurar → Cuentas).");
+  const c = cache.get(pageId);
+  if (c && Date.now() - c.t < 10 * 60e3) return c.v;
+  const token = process.env.META_PUBLICAR_TOKEN;
+  if (!token) throw new Error("Falta META_PUBLICAR_TOKEN en Vercel.");
   const p = await graph(`/${pageId}`, { fields: "name,access_token,instagram_business_account{id,username}", access_token: token });
   const ig = p.instagram_business_account as { id: string; username?: string } | undefined;
   if (!p.access_token) throw new Error("El usuario del sistema no tiene acceso a la página (asígnala con control total).");
   const v = { pageId, pageToken: String(p.access_token), igId: ig?.id ?? null, pagina: String(p.name ?? pageId), ig: ig?.username ?? null };
-  cache = { v, t: Date.now() };
+  cache.set(pageId, { v, t: Date.now() });
+  return v;
+}
+
+export type PaginaMeta = { id: string; nombre: string; ig: string | null };
+let cachePaginas: { v: PaginaMeta[]; t: number } | null = null;
+
+/** Páginas que el usuario del sistema (bitacora-bot) puede administrar, con su Instagram vinculado. */
+export async function listarPaginas(): Promise<PaginaMeta[]> {
+  if (cachePaginas && Date.now() - cachePaginas.t < 5 * 60e3) return cachePaginas.v;
+  const token = process.env.META_PUBLICAR_TOKEN;
+  if (!token) throw new Error("Falta META_PUBLICAR_TOKEN en Vercel.");
+  const j = await graph("/me/accounts", { fields: "id,name,instagram_business_account{username}", limit: "100", access_token: token });
+  const data = (j.data ?? []) as { id: string; name?: string; instagram_business_account?: { username?: string } }[];
+  const v = data.map((p) => ({ id: String(p.id), nombre: String(p.name ?? p.id), ig: p.instagram_business_account?.username ?? null }));
+  cachePaginas = { v, t: Date.now() };
   return v;
 }
 

@@ -23,13 +23,13 @@ export async function POST(req: Request) {
   if (!bot) return json({ error: "Token no válido." }, 401);
   const b = Body.safeParse(await req.json().catch(() => null));
   if (!b.success) return json({ error: b.error.issues[0].message }, 400);
-  const p = await db.pieza.findUnique({ where: { id: b.data.piezaId }, include: { eventos: { include: { usuario: true }, orderBy: { createdAt: "asc" } } } });
+  const p = await db.pieza.findUnique({ where: { id: b.data.piezaId }, include: { eventos: { include: { usuario: true }, orderBy: { createdAt: "asc" } }, espacio: true } });
   if (!p) return json({ error: "La pieza no existe." }, 404);
   if (p.tipo !== "VIDEO_3D") return json({ error: "La voz automática es para videos 3D." }, 422);
   if (estadoEtapa(p, "guion").s !== "LISTO") return json({ error: "El guion todavía no está aprobado por un socio." }, 422);
 
   try {
-    const v = await generarVoz(b.data.texto);
+    const v = await generarVoz(b.data.texto, p.espacio.voz);
     const base = `piezas/${p.id}/voz`;
     const audio = await put(`${base}.mp3`, v.mp3, { access: "public", contentType: "audio/mpeg", addRandomSuffix: true });
     const alin = await put(`${base}.json`, JSON.stringify(v.alineacion), { access: "public", contentType: "application/json", addRandomSuffix: true });
