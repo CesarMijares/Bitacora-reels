@@ -1,15 +1,19 @@
 /**
- * Publicación automática. Cada llamada avanza un paso por pieza y red (se llama varias veces seguidas a las 19:00):
+ * Publicación automática. Cada llamada avanza un paso por pieza y red (la tarea programada la llama varias veces
+ * seguidas desde 15 minutos antes de cada horario):
  *  - Instagram: crea el contenedor → espera a que Meta procese el video → publica.
  *  - Facebook: sube el Reel por URL y lo publica → espera a que quede listo.
  *  - YouTube: sube el Short público.
  *  - TikTok y LinkedIn: no se publican por API; la pieza queda «lista para subir a mano» y se avisa por WhatsApp.
- * Solo piezas Video 3D con el «Video final» aprobado y fecha de publicación hoy o antes (hora de Ecuador).
+ * Solo piezas Video 3D con el «Video final» aprobado y cuya hora de publicación (`publicarEn`) ya llegó.
+ * Una pieza aprobada sin hora recibe primero el siguiente hueco libre de su espacio.
  */
 import type { PublicacionRed, Red } from "@prisma/client";
 import { db } from "@/lib/db";
 import { esVideoSubido, redN } from "@/lib/etapas";
-import { estadoEtapa, publicadas, redesDe, utcALocal, type PiezaE } from "@/lib/estado";
+import { publicadas, redesDe, type PiezaE } from "@/lib/estado";
+import { diaLocal, horaLocal, zonaDe } from "@/lib/horarios";
+import { asignarHuecosPendientes, programable } from "@/lib/programar";
 import { registrarPublicacionAuto } from "@/lib/registrar";
 import { hashtagsDe, pageIdDe } from "@/lib/espacios";
 import { cuentasMeta, fbEstado, fbPublicar, igCrear, igEstado, igPublicar, type CuentasMeta } from "./meta";
@@ -21,6 +25,10 @@ const ESPERA_MAX_MS = 60 * 60e3; // si Meta no termina de procesar en una hora, 
 
 type Textos = Partial<Record<Red, string>> & { YOUTUBE?: string | { titulo?: string; descripcion?: string } };
 export type Paso = { pieza: number; titulo: string; red: Red; estado: string; detalle?: string };
+/** Publicación programada: `hora` y `dia` en la zona horaria del espacio; `publicarEn` es el mismo instante en UTC. */
+export type Programada = { id: number; titulo: string; hora: string; dia: string; publicarEn: string; zonaHoraria: string; espacio: string };
+/** Ventana de «esperando»: lo que sale en los próximos 75 minutos. */
+const ESPERA_MIN = 75;
 
 const HASHTAGS = "#ciencia #datoscuriosos #curiosidades #reels";
 
@@ -45,14 +53,19 @@ function archivos(p: PiezaE) {
   return { video: ev.enlace!, portada };
 }
 
-export async function piezasParaPublicar(espacioId?: number) {
-  const hoy = utcALocal(new Date(), "America/Guayaquil").slice(0, 10);
+/** Piezas aprobadas, con el video subido y redes por publicar, ordenadas por su hora (las que no tienen hora, al final). */
+export async function piezasProgramadas(espacioId?: number) {
   const ps = await db.pieza.findMany({
-    where: { tipo: "VIDEO_3D", fechaPublicacion: { lte: new Date(`${hoy}T00:00:00Z`) }, ...(espacioId ? { espacioId } : {}) },
+    where: { tipo: "VIDEO_3D", ...(espacioId ? { espacioId } : {}) },
     include: { eventos: { include: { usuario: true }, orderBy: { createdAt: "asc" } }, publicaciones: true, espacio: true },
-    orderBy: { fechaPublicacion: "asc" },
+    orderBy: [{ fechaPublicacion: "asc" }, { id: "asc" }],
   });
-  return ps.filter((p) => estadoEtapa(p, "video").s === "LISTO" && archivos(p) && Object.keys(publicadas(p)).length < redesDe(p).length);
+  return ps.filter((p) => programable(p) && archivos(p)).sort((a, b) => (a.publicarEn ? +a.publicarEn : Infinity) - (b.publicarEn ? +b.publicarEn : Infinity));
+}
+
+/** Las que ya toca publicar: su hora es menor o igual que ahora. */
+export async function piezasParaPublicar(espacioId?: number, ahora = new Date()) {
+  return (await piezasProgramadas(espacioId)).filter((p) => p.publicarEn && +p.publicarEn <= +ahora);
 }
 
 /** Reserva el trabajo de una red: crea la fila (o reabre un error con intentos disponibles). Devuelve false si otro proceso la tiene. */
@@ -73,13 +86,18 @@ async function fallo(piezaId: number, red: Red, e: unknown) {
   return msg;
 }
 
-export async function avanzarPublicaciones(limiteMs = 45e3): Promise<{ pasos: Paso[]; pendientes: number }> {
+export async function avanzarPublicaciones(limiteMs = 45e3): Promise<{ pasos: Paso[]; pendientes: number; esperando: Programada[]; proximas: Programada[] }> {
   const t0 = Date.now();
   const pasos: Paso[] = [];
   const metas = new Map<string, CuentasMeta | string>(); // página → cuentas, o el error al leerlas
   const yts = new Map<number, boolean>(); // espacio → canal de YouTube conectado
 
-  for (const p of await piezasParaPublicar()) {
+  // Una pieza aprobada sin hora recibe primero su hueco (queda al menos 15 minutos en el futuro: no sale en esta llamada).
+  await asignarHuecosPendientes().catch(() => 0);
+  const ahora = new Date();
+  const programadas = await piezasProgramadas();
+
+  for (const p of programadas.filter((x) => x.publicarEn && +x.publicarEn <= +ahora)) {
     const { video, portada } = archivos(p)!;
     const tags = hashtagsDe(p.espacio), pageId = pageIdDe(p.espacio);
     if (!yts.has(p.espacioId)) yts.set(p.espacioId, !!(await ytConectado(p.espacioId)));
@@ -155,5 +173,14 @@ export async function avanzarPublicaciones(limiteMs = 45e3): Promise<{ pasos: Pa
     }
   }
   const pendientes = await db.publicacionRed.count({ where: { estado: "PROCESANDO" } });
-  return { pasos, pendientes };
+  const futuras = programadas.filter((p) => p.publicarEn && +p.publicarEn > +ahora);
+  const ficha = (p: (typeof programadas)[number]): Programada => {
+    const tz = zonaDe(p.espacio);
+    return { id: p.id, titulo: p.titulo, hora: horaLocal(p.publicarEn!, tz), dia: diaLocal(p.publicarEn!, tz), publicarEn: p.publicarEn!.toISOString(), zonaHoraria: tz, espacio: p.espacio.nombre };
+  };
+  return {
+    pasos, pendientes,
+    esperando: futuras.filter((p) => +p.publicarEn! <= +ahora + ESPERA_MIN * 60e3).map(ficha),
+    proximas: futuras.slice(0, 5).map(ficha),
+  };
 }

@@ -35,9 +35,11 @@ export const checklistDe = (e: { checklist: unknown }) =>
 export type ValoresEspacio = {
   id?: number; nombre: string; nicho: string; publico: string; promesa: string; idioma: string; tono: string; estilo: string;
   voz: string; musica: string; formatos: string[]; fuentes: string; hashtags: string; reelsPorDia: number; videoLargo: string; activo: boolean;
+  horarios: string[]; zonaHoraria: string;
 };
 
 export const VACIO: ValoresEspacio = {
   nombre: "", nicho: "", publico: "", promesa: "", idioma: "Español latino", tono: "Curioso", estilo: "cosmos", voz: "", musica: "Asombro",
   formatos: ["Dato curioso", "Mito", "Escala"], fuentes: "", hashtags: "", reelsPorDia: 1, videoLargo: "no", activo: true,
+  horarios: ["12:30", "18:30", "21:00"], zonaHoraria: "America/Guayaquil",
 };

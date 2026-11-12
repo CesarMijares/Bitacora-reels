@@ -24,7 +24,7 @@ export default async function Login({ searchParams }: { searchParams: Promise<{ 
         <section className="login-tesis">
           <span className="login-eti"><i />Producción en marcha</span>
           <h1>Tu contenido, <em>en órbita</em> todos los días.</h1>
-          <p>La IA escribe el guion, pone la voz y arma el video 3D. Tu equipo aprueba cada etapa y la Bitácora publica a las 19:00, con registro de todo.</p>
+          <p>La IA escribe el guion, pone la voz y arma el video 3D. Tu equipo aprueba cada etapa y la Bitácora publica cada video a su hora, con registro de todo.</p>
           <div className="login-etapas" aria-label="Etapas">
             <span><i style={{ background: "#8A93AD" }} />Idea</span>
             <span><i style={{ background: "#4DA3FF" }} />Guion</span>

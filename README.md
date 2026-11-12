@@ -103,7 +103,9 @@ Meta cobra cada mensaje de plantilla según el país de quien lo recibe. Con una
 
 ## Publicación automática
 
-Todos los días a las 19:00 (Ecuador) una tarea programada de Claude llama a `POST /api/publicar` cada pocos minutos hasta que no queda nada «procesando». Se publican las piezas **Video 3D** con el «Video final» aprobado y fecha de hoy o anterior:
+Cada espacio tiene sus horarios de publicación (por defecto 12:30, 18:30 y 21:00, hora de Ecuador; se editan en los ajustes del espacio). Cuando un socio aprueba el «Video final», la pieza recibe su día y hora exactos (`publicarEn`): el siguiente horario libre de su espacio a partir de su fecha de publicación. La hora se puede cambiar en la ficha.
+
+Una tarea programada de Claude llama a `POST /api/publicar` desde 15 minutos antes de cada horario, cada pocos minutos, hasta que sale lo de esa franja y no queda nada «procesando». Se publican las piezas **Video 3D** con el «Video final» aprobado cuya hora ya llegó. La respuesta trae `pasos`, `pendientes` (redes procesando), `esperando` (lo que sale en los próximos 75 minutos, con su hora) y `proximas` (las 5 publicaciones siguientes).
 
 | Red | Cómo |
 |---|---|

@@ -34,7 +34,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           {!manualVisto && <Link className="manual-aviso" href="/manual"><b>¿Primera vez?</b> Mira el manual de la Bitácora</Link>}
           <div className="auto">
             <span className="mono-lbl">Producción automática</span>
-            <span>Claude trabaja a la <b>1:23</b> y publica a las <b>19:00</b>.</span>
+            <span>Claude trabaja a la <b>1:23</b> y publica a la <b>hora de cada pieza</b>.</span>
           </div>
           <div className="usuario">
             {u.image

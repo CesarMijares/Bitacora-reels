@@ -4,6 +4,7 @@ import { actual, atrasado } from "@/lib/estado";
 import { piezasConEventos, socioActual } from "@/lib/sesion";
 import { espacioActivo } from "@/lib/espacios";
 import { RedesChips, cls } from "@/components/ui";
+import { diaLocal, horaLocal, zonaDe } from "@/lib/horarios";
 
 export const dynamic = "force-dynamic";
 
@@ -23,10 +24,15 @@ export default async function Calendario({ searchParams }: { searchParams: Promi
   const ant = mesClave(new Date(Date.UTC(y, m - 2, 1))), sig = mesClave(new Date(Date.UTC(y, m, 1)));
   const titulo = new Intl.DateTimeFormat("es-EC", { timeZone: "UTC", month: "long", year: "numeric" }).format(inicio);
 
-  const ps = (await piezasConEventos((await espacioActivo()).id)).filter((p) => mesClave(p.fechaPublicacion) === mesClave(inicio));
+  const esp = await espacioActivo(), tz = zonaDe(esp);
+  // Una pieza con hora de publicación va en el día de esa hora (en la zona del espacio); las demás, en su fecha.
+  const diaDe = (p: { publicarEn: Date | null; fechaPublicacion: Date }) => (p.publicarEn ? diaLocal(p.publicarEn, tz) : clave(p.fechaPublicacion));
+  const horaDe = (p: { publicarEn: Date | null }) => (p.publicarEn ? horaLocal(p.publicarEn, tz) : "");
+  const ps = (await piezasConEventos(esp.id)).filter((p) => diaDe(p).slice(0, 7) === mesClave(inicio));
   const porDia = new Map<string, typeof ps>();
-  for (const p of ps.sort((a, b) => +a.fechaPublicacion - +b.fechaPublicacion)) {
-    const k = clave(p.fechaPublicacion);
+  // Dentro del día, por hora; las que no tienen hora van al final.
+  for (const p of ps.sort((a, b) => diaDe(a).localeCompare(diaDe(b)) || (horaDe(a) || "99").localeCompare(horaDe(b) || "99") || a.id - b.id)) {
+    const k = diaDe(p);
     porDia.set(k, [...(porDia.get(k) ?? []), p]);
   }
   const publicadas = ps.filter((p) => !actual(p)).length;
@@ -71,11 +77,12 @@ export default async function Calendario({ searchParams }: { searchParams: Promi
               {lista.map((p) => {
                 const cur = actual(p);
                 const s = cur?.s ?? "LISTO";
+                const hora = horaDe(p);
                 return (
-                  <Link key={p.id} href={`/pieza/${p.id}`} className={`cal-pieza ${cls(s)}${atrasado(p) ? " atrasada" : ""}`} title={`${p.titulo} · ${cur ? `${cur.et.n}: ${ESTADO_N[cur.s]}` : "Publicada"}`}>
+                  <Link key={p.id} href={`/pieza/${p.id}`} className={`cal-pieza ${cls(s)}${atrasado(p) ? " atrasada" : ""}`} title={`${hora ? `${hora} · ` : ""}${p.titulo} · ${cur ? `${cur.et.n}: ${ESTADO_N[cur.s]}` : "Publicada"}`}>
                     <span className="dot" />
                     <span className="cal-pieza-txt">
-                      <b>{p.titulo}</b>
+                      <b>{hora && <span className="cal-hora mono">{hora}</span>}{p.titulo}</b>
                       <small>{cur ? `${cur.et.n} · ${ESTADO_N[cur.s]}` : "Publicada"} · {TIPO_N[p.tipo]}</small>
                     </span>
                     <span className="cal-redes"><RedesChips p={p} /></span>

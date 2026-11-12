@@ -8,6 +8,8 @@ import { corregirPublicacion, registrarAvance } from "@/lib/registrar";
 import { socioActual } from "@/lib/sesion";
 import { espacioActivo } from "@/lib/espacios";
 import { REDES, esVideo } from "@/lib/etapas";
+import { cuandoTexto, instante, zonaDe } from "@/lib/horarios";
+import { asignarHueco, fijarHora } from "@/lib/programar";
 
 export type Res = { ok?: string; error?: string } | null;
 
@@ -136,8 +138,16 @@ export async function accionEditarPieza(_: Res, f: FormData): Promise<Res> {
   } catch {
     return { error: "No se pudieron guardar los cambios. Inténtalo de nuevo." };
   }
+  // Si cambió la fecha y la pieza tenía hora de publicación, se recalcula con la regla del siguiente hueco libre.
+  let hora = "";
+  if (pieza.publicarEn && +pieza.fechaPublicacion !== +fecha) {
+    const ip = (await headers()).get("x-forwarded-for")?.split(",")[0] ?? null;
+    const cuando = await asignarHueco(pieza.id, { usuarioId: u.id, ip }, { reasignar: true }).catch(() => null);
+    const esp = await db.espacio.findUnique({ where: { id: pieza.espacioId } });
+    if (cuando && +cuando !== +pieza.publicarEn) hora = ` Nueva hora de publicación: ${cuandoTexto(cuando, zonaDe(esp ?? {}))}.`;
+  }
   revalidatePath("/", "layout");
-  return { ok: `Cambios guardados: ${cambios.map((c) => c.campo).join(", ")}.` };
+  return { ok: `Cambios guardados: ${cambios.map((c) => c.campo).join(", ")}.${hora}` };
 }
 
 export async function accionPrefs(_: Res, f: FormData): Promise<Res> {
@@ -295,5 +305,41 @@ export async function accionRepublicar(_: Res, f: FormData): Promise<Res> {
     db.publicacionRed.deleteMany({ where: { piezaId, red } }),
   ]);
   revalidatePath("/", "layout");
-  return { ok: `Listo: ${redN(red)} se volverá a publicar en el siguiente ciclo (19:00).` };
+  return { ok: `Listo: ${redN(red)} se volverá a publicar en el siguiente ciclo de publicación.` };
+}
+
+/**
+ * Hora de publicación desde la ficha: un día y horario concretos («guardar»), el «Siguiente hueco libre»
+ * o quitar la hora. Cada cambio queda en la bitácora de la pieza.
+ */
+export async function accionHorario(_: Res, f: FormData): Promise<Res> {
+  const u = await socioActual();
+  const id = Number(f.get("pieza")), que = String(f.get("que") ?? "");
+  const p = await db.pieza.findUnique({ where: { id }, include: { espacio: true } });
+  if (!p) return { error: "La pieza no existe." };
+  if (p.tipo !== "VIDEO_3D") return { error: "Solo los videos 3D se publican solos a una hora." };
+  const tz = zonaDe(p.espacio);
+  const q = { usuarioId: u.id, ip: (await headers()).get("x-forwarded-for")?.split(",")[0] ?? null };
+  try {
+    let ok: string;
+    if (que === "quitar") {
+      await fijarHora(id, null, q);
+      ok = "Hora quitada.";
+    } else if (que === "siguiente") {
+      const cuando = await asignarHueco(id, q, { reasignar: true });
+      if (!cuando) return { error: "La pieza no existe." };
+      if (p.publicarEn && +cuando === +p.publicarEn) return { ok: `Ya tiene el siguiente hueco libre: ${cuandoTexto(cuando, tz)}.` };
+      ok = `Se publica: ${cuandoTexto(cuando, tz)}.`;
+    } else {
+      const elegido = String(f.get("horario") ?? "");
+      const cuando = instante(String(f.get("dia") ?? ""), elegido === "otra" ? String(f.get("otra") ?? "") : elegido, tz);
+      if (!cuando) return { error: "Elige el día y el horario." };
+      await fijarHora(id, cuando, q);
+      ok = `Se publica: ${cuandoTexto(cuando, tz)}.`;
+    }
+    revalidatePath("/", "layout");
+    return { ok };
+  } catch (e) {
+    return { error: (e as Error).message };
+  }
 }

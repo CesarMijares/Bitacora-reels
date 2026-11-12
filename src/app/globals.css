@@ -822,3 +822,12 @@ th{background:#0A0F1B}
 .vir-si{color:var(--st-listo)} .vir-no{color:var(--st-rech)}
 @media (max-width:1200px){.vir-detalle{grid-template-columns:minmax(0,280px) minmax(0,1fr)}.vir-detalle>.vir-lado:last-child{grid-column:1/-1}}
 @media (max-width:900px){.vir-inicio,.vir-detalle{grid-template-columns:1fr}.vir-espera{grid-column:auto}.vir-bloques li{grid-template-columns:10px 90px minmax(0,1fr)}.vir-bloques li .hint{grid-column:2/-1}}
+
+/* Horarios de publicación */
+.horarios{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
+.horarios li{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:10px;padding:6px 8px}
+.horarios input[type=time],.horarios-mas input[type=time]{width:auto;min-width:110px}
+.horarios-mas{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:4px}
+.horario-cuando{margin:0 0 12px;font-size:14px}
+.horario-btns{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:12px}
+.cal-hora{font-size:11.5px;font-weight:600;color:var(--ink-2);margin-right:5px}

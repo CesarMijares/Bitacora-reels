@@ -107,6 +107,8 @@ model Espacio {
   videoLargo  String   @default("no") @db.VarChar(20)
   fbPageId    String?  @db.VarChar(40) // página de Facebook (y su Instagram vinculado)
   checklist   Json? // revisión de contenido auténtico: { clave: true }
+  horarios    Json // horarios de publicación del día, "HH:MM" en la zona del espacio: ["12:30","18:30","21:00"]
+  zonaHoraria String   @default("America/Guayaquil") @db.VarChar(60)
   activo      Boolean  @default(true)
   createdAt   DateTime @default(now()) @db.DateTime(3)
 
@@ -128,6 +130,7 @@ model Pieza {
   carpetaDrive     String?   @db.VarChar(500)
   // Textos de publicación por red: { INSTAGRAM, FACEBOOK, TIKTOK: "texto", YOUTUBE: { titulo, descripcion } }
   textos           Json?
+  publicarEn       DateTime? @db.DateTime(3) // día y hora exactos de publicación (UTC)
   espacioId        Int       @default(1)
   espacio          Espacio   @relation(fields: [espacioId], references: [id])
   creadoPorId      String
@@ -139,6 +142,7 @@ model Pieza {
   publicaciones  PublicacionRed[]
   virales        Viral[]
 
+  @@unique([espacioId, publicarEn]) // un horario, una pieza por espacio
   @@index([fechaPublicacion])
   @@index([espacioId])
 }

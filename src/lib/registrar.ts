@@ -4,6 +4,8 @@ import { BOT_PUEDE, ESTADO_N, ETAPAS, SIN_ENLACE, TIPO_N, esEntregable, redN } f
 import { cuandoPub, esCorreccion, estadoEtapa, fmt, localAUtc, miembros, nombreGrupo, pubInfo, publicadas, redesDe, type PiezaE } from "./estado";
 import { enviarWhatsApp } from "./whatsapp";
 import { botUser } from "./socios";
+import { notaPublica, zonaDe } from "./horarios";
+import { asignarHueco, programable } from "./programar";
 
 export type Entrada = {
   piezaId: number; etapa: string; estado?: Estado; red?: Red | null; enlace?: string; nota?: string;
@@ -58,13 +60,24 @@ export async function registrarAvance(u: User, x: Entrada, origen: "WEB" | "API"
     include: { usuario: true },
   });
 
-  const despues = (await cargar(p.id))!;
+  let despues = (await cargar(p.id))!;
+  // Video final aprobado: la pieza recibe su día y hora de publicación (el siguiente hueco libre de su espacio).
+  // Si aquí fallara, la aprobación ya quedó registrada y `/api/publicar` le da su hueco en la siguiente llamada.
+  let publica = "";
+  if (nuevo === "LISTO" && !pub && programable(despues)) {
+    const cuando = await asignarHueco(p.id, { usuarioId: u.id, origen, ip }).catch(() => null);
+    if (cuando) {
+      despues = (await cargar(p.id))!;
+      const esp = await db.espacio.findUnique({ where: { id: p.espacioId } });
+      publica = ` ${notaPublica(cuando, zonaDe(esp ?? {}))}.`;
+    }
+  }
   const avisos = opc.avisar === false ? 0 : await notificar(despues, ev.id);
   const sig = nuevo === "LISTO" && !pub ? etapas[etapas.indexOf(et) + 1] : undefined;
   const users = await db.user.findMany();
   const base = pub
     ? `Publicado en ${redN(x.red!)}: ${Object.keys(publicadas(despues)).length} de ${redesDe(p).length} redes.`
-    : `Registrado: ${et.n} → ${ESTADO_N[nuevo]}.${sig ? ` Sigue ${sig.n}: ${nombreGrupo(sig.grupo, users)}.` : ""}`;
+    : `Registrado: ${et.n} → ${ESTADO_N[nuevo]}.${sig ? ` Sigue ${sig.n}: ${nombreGrupo(sig.grupo, users)}.` : ""}${publica}`;
   return { mensaje: `${base} WhatsApp a ${avisos} socio${avisos === 1 ? "" : "s"}.`, eventoId: ev.id };
 }
 
@@ -132,6 +145,8 @@ export async function notificar(p: PiezaE, eventoId: number, lote?: { linea: str
   const etapas = ETAPAS[p.tipo];
   const et = etapas.find((e) => e.k === ev.etapa)!;
   const sig = ev.estadoNuevo === "LISTO" && !ev.red ? etapas[etapas.indexOf(et) + 1] : undefined;
+  // El aviso de aprobación del video final lleva el día y la hora en que se publica.
+  const tzEsp = sig?.k === "publica" && p.publicarEn ? zonaDe((await db.espacio.findUnique({ where: { id: p.espacioId } })) ?? {}) : null;
   const previewHost = process.env.VERCEL_BRANCH_URL ?? process.env.VERCEL_URL;
   const app = process.env.APP_URL || (previewHost ? `https://${previewHost}` : "");
   let n = 0;
@@ -150,7 +165,7 @@ export async function notificar(p: PiezaE, eventoId: number, lote?: { linea: str
       ? `Publicado en ${redN(ev.red)} el ${fmt(cuandoPub(ev), s.zonaHoraria)} (${Object.keys(publicadas(p)).length} de ${redesDe(p).length} redes)`
       : `${et.n}: ${ESTADO_N[ev.estadoAnterior]} → ${ESTADO_N[ev.estadoNuevo]}`;
     const extra = rech && ev.nota ? `\nMotivo: ${ev.nota}`
-      : sig ? `\nSigue: ${sig.n} (${leToca ? "te toca a ti" : nombreGrupo(sig.grupo, users)})`
+      : sig ? `\nSigue: ${sig.n} (${leToca ? "te toca a ti" : nombreGrupo(sig.grupo, users)})${tzEsp ? `\n${notaPublica(p.publicarEn!, tzEsp)}` : ""}`
       : revision ? `\nAprueba o rechaza aquí: ${app}/aprobar` : "";
     const texto = lote
       ? `*Bitácora Reels 3D*\n${lote.linea}\nPor ${ev.usuario.name} · ${fmt(ev.createdAt, s.zonaHoraria)}\nRevísalas aquí: ${app}${lote.ruta}`

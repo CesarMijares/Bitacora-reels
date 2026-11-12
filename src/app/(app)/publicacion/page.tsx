@@ -1,11 +1,12 @@
 import Link from "next/link";
 import { db } from "@/lib/db";
-import { fdia, fmt } from "@/lib/estado";
+import { fdia, fmt, tzNombre } from "@/lib/estado";
 import { socioActual } from "@/lib/sesion";
 import { espacioActivo, pageIdDe } from "@/lib/espacios";
 import { cuentasMeta } from "@/lib/publicar/meta";
 import { ytConectado } from "@/lib/publicar/youtube";
-import { piezasParaPublicar } from "@/lib/publicar";
+import { piezasProgramadas } from "@/lib/publicar";
+import { cuandoTexto, horaLocal, horariosDe, zonaDe } from "@/lib/horarios";
 import { TablaPaginada } from "@/components/Paginado";
 import { RedIcono, RedNombre } from "@/components/RedIcono";
 import type { Red } from "@prisma/client";
@@ -37,8 +38,10 @@ export default async function Publicacion({ searchParams }: { searchParams: Prom
     cuentasMeta(pageIdDe(esp)).then((c) => ({ ok: true as const, c }), (e) => ({ ok: false as const, error: (e as Error).message })),
     ytConectado(esp.id),
     db.publicacionRed.findMany({ where: { pieza: { espacioId: esp.id } }, include: { pieza: true }, orderBy: { updatedAt: "desc" }, take: 70 }),
-    piezasParaPublicar(esp.id),
+    piezasProgramadas(esp.id),
   ]);
+  const tz = zonaDe(esp), horas = horariosDe(esp);
+  const proxima = listas.find((p) => p.publicarEn && +p.publicarEn > Date.now())?.publicarEn ?? null;
   const manuales = filas.filter((f) => f.estado === "MANUAL");
   const publicados = filas.filter((f) => f.estado === "PUBLICADO").length;
   const errores = filas.filter((f) => f.estado === "ERROR").length;
@@ -48,12 +51,12 @@ export default async function Publicacion({ searchParams }: { searchParams: Prom
       <header className="pub-cab">
         <div>
           <h1>Publicación automática · {esp.nombre}</h1>
-          <p className="lead">Todos los días a las <b>19:00</b> (hora de Ecuador) salen las piezas con el video final aprobado y fecha de hoy o anterior. TikTok llega como aviso para subirlo a mano.</p>
+          <p className="lead">Cada video aprobado sale a su hora. Horarios de este espacio: <b>{horas.join(", ")}</b> ({tzNombre(tz)}). TikTok llega como aviso para subirlo a mano.</p>
         </div>
         <div className="pub-reloj">
           <span className="mono-lbl">Próxima salida</span>
-          <b className="mono">19:00</b>
-          <small>{listas.length ? `${listas.length} pieza${listas.length > 1 ? "s" : ""} en cola` : "Nada en cola"}</small>
+          <b className="mono">{proxima ? horaLocal(proxima, tz) : "—"}</b>
+          <small>{proxima ? `${cuandoTexto(proxima, tz).split(" · ")[0]} · ` : ""}{listas.length ? `${listas.length} pieza${listas.length > 1 ? "s" : ""} en cola` : "Nada en cola"}</small>
         </div>
       </header>
       {avisoYt && <p className="ok" role="status">{avisoYt}</p>}
@@ -77,20 +80,20 @@ export default async function Publicacion({ searchParams }: { searchParams: Prom
           </p>
         </Conexion>
         <Conexion red="TikTok" k="TIKTOK" estado="mano">
-          <p className="ev-meta">Hasta que TikTok apruebe la auditoría de la app: a las 19:00 llega un WhatsApp y el video y el texto están en la ficha.</p>
+          <p className="ev-meta">Hasta que TikTok apruebe la auditoría de la app: a la hora de publicación llega un WhatsApp y el video y el texto están en la ficha.</p>
         </Conexion>
       </div>
 
       <div className="dos">
         <div className="panel">
-          <div className="panel-tit"><h2>Hoy en cola</h2><span className="hint">{listas.length}</span></div>
+          <div className="panel-tit"><h2>En cola</h2><span className="hint">{listas.length}</span></div>
           {listas.length ? (
             <ul className="pub-cola">
               {listas.map((p) => (
-                <li key={p.id}><span className="mono">{fdia(p.fechaPublicacion)}</span><Link href={`/pieza/${p.id}`}>{p.titulo}</Link></li>
+                <li key={p.id}><span className="mono">{p.publicarEn ? cuandoTexto(p.publicarEn, tz) : "Sin hora"}</span><Link href={`/pieza/${p.id}`}>{p.titulo}</Link></li>
               ))}
             </ul>
-          ) : <p className="empty">Nada pendiente: no hay videos aprobados con fecha de hoy o anterior sin publicar.</p>}
+          ) : <p className="empty">Nada pendiente: no hay videos aprobados sin publicar.</p>}
         </div>
         <div className="panel">
           <div className="panel-tit"><h2>Para subir a mano</h2><span className="hint">{manuales.length}</span></div>

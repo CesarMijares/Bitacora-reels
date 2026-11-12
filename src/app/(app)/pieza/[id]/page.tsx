@@ -12,6 +12,9 @@ import { FormTextos } from "@/components/FormTextos";
 import { GuionPrevia, esGuionJson } from "@/components/GuionPrevia";
 import { textoPara } from "@/lib/publicar";
 import { hashtagsDe } from "@/lib/espacios";
+import { FormHorario } from "@/components/FormHorario";
+import { cuandoTexto, diaLocal, horaLocal, horariosDe, zonaDe } from "@/lib/horarios";
+import { tzNombre } from "@/lib/estado";
 
 export const dynamic = "force-dynamic";
 
@@ -25,6 +28,11 @@ export default async function Ficha({ params }: { params: Promise<{ id: string }
   const medida = esVideo(p.tipo) ? `${p.duracionSeg} s` : p.tipo === "CARRUSEL" ? `${p.laminas} láminas` : "1 imagen";
   const etapas = ETAPAS[p.tipo];
   const hechas = etapas.filter((et) => estadoEtapa(p, et.k).s === "LISTO").length;
+  // Hora de publicación (solo Video 3D, que es lo que sale solo). Se puede cambiar mientras no haya empezado a publicarse.
+  const tzEsp = zonaDe(p.espacio);
+  const conHora = p.tipo === "VIDEO_3D";
+  const empezo = filas.length > 0 || Object.keys(I).length > 0;
+  const aprobado = conHora && estadoEtapa(p, "video").s === "LISTO";
 
   return (
     <section className="ficha">
@@ -41,6 +49,7 @@ export default async function Ficha({ params }: { params: Promise<{ id: string }
           <h1>{p.titulo}</h1>
           <div className="detalle-meta">
             <span>Publica <b className={`mono${late ? " late" : ""}`}>{fdia(p.fechaPublicacion)} {p.fechaPublicacion.getUTCFullYear()}</b></span>
+            {conHora && p.publicarEn && !empezo && <span>Se publica: <b className="mono">{cuandoTexto(p.publicarEn, tzEsp)}</b></span>}
             <span>Responsable <b>{quien(p, users)}</b></span>
             <RedesChips p={p} />
           </div>
@@ -101,6 +110,20 @@ export default async function Ficha({ params }: { params: Promise<{ id: string }
               {rev.envio.usuarioId === u.id
                 ? <p className="hint">Lo mandaste tú a revisión: lo aprueba otro socio.</p>
                 : <FormAprobar piezaId={p.id} etapa={rev.et.k} etapaN={rev.et.n} pideEnlace={!rev.enlace && !SIN_ENLACE.includes(rev.et.k)} />}
+            </div>
+          )}
+
+          {conHora && cur && (
+            <div className="panel" id="hora">
+              <h2>Hora de publicación</h2>
+              <p className="horario-cuando">{p.publicarEn
+                ? <>Se publica: <b className="mono">{cuandoTexto(p.publicarEn, tzEsp)}</b></>
+                : aprobado ? "Sin hora: recibe el siguiente hueco libre en el próximo ciclo de publicación." : "Sin hora: al aprobar el video final recibe el siguiente hueco libre."}</p>
+              {empezo
+                ? <p className="hint">La pieza ya empezó a publicarse: la hora no se puede cambiar.</p>
+                : <FormHorario key={p.publicarEn?.toISOString() ?? "sin-hora"} piezaId={p.id} horarios={horariosDe(p.espacio)} tieneHora={!!p.publicarEn} zona={tzNombre(tzEsp)}
+                    dia={p.publicarEn ? diaLocal(p.publicarEn, tzEsp) : p.fechaPublicacion.toISOString().slice(0, 10)}
+                    hora={p.publicarEn ? horaLocal(p.publicarEn, tzEsp) : ""} />}
             </div>
           )}
 

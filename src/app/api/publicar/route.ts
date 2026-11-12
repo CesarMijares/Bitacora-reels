@@ -5,7 +5,10 @@ export const maxDuration = 60;
 
 /**
  * Avanza la publicación automática (Instagram, Facebook, YouTube; TikTok queda a mano).
- * La tarea programada de las 19:00 la llama varias veces hasta que «pendientes» llega a 0.
+ * Publica las piezas aprobadas cuya hora (`publicarEn`) ya llegó. La tarea programada la llama desde 15 minutos
+ * antes de cada horario hasta que «esperando» queda vacío y «pendientes» llega a 0.
+ * Respuesta: `pasos` (lo que avanzó en esta llamada), `pendientes` (redes todavía «procesando»),
+ * `esperando` (piezas que salen en los próximos 75 minutos, con su hora) y `proximas` (las 5 publicaciones siguientes).
  */
 export async function POST(req: Request) {
   if (!(await botDesdeToken(req))) return json({ error: "Token no válido." }, 401);

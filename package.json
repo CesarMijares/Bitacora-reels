@@ -5,9 +5,10 @@
   "description": "Bitácora de producción de Reels 3D: trazabilidad de quién hace qué y cuándo.",
   "scripts": {
     "dev": "next dev",
-    "build": "prisma generate && prisma migrate deploy && next build",
+    "build": "prisma generate && prisma migrate deploy && tsx prisma/asignar-horarios.ts && next build",
     "start": "next start",
     "lint": "next lint",
+    "test": "tsx --test src/lib/*.test.ts",
     "db:migrate": "prisma migrate deploy",
     "db:seed": "tsx prisma/seed.ts",
     "postinstall": "prisma generate",

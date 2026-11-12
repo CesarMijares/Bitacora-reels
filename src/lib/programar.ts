@@ -1,0 +1,107 @@
+/**
+ * Hora de publicación de cada pieza (`Pieza.publicarEn`): asignación automática del siguiente hueco libre,
+ * cambios a mano desde la ficha y carga inicial. La regla está en `siguienteHueco` (src/lib/horarios.ts).
+ * Cada cambio deja un evento en la bitácora con la nota «Se publica el <día> a las <hora>».
+ */
+import { Prisma, type Origen } from "@prisma/client";
+import { db } from "./db";
+import { estadoEtapa, publicadas, redesDe, type PiezaE } from "./estado";
+import { notaPublica, siguienteHueco, zonaDe } from "./horarios";
+import { botUser } from "./socios";
+
+/** Pieza que la publicación automática saca sola: Video 3D con el «Video final» aprobado y redes por publicar. */
+export const programable = (p: PiezaE) =>
+  p.tipo === "VIDEO_3D" && estadoEtapa(p, "video").s === "LISTO" && Object.keys(publicadas(p)).length < redesDe(p).length;
+
+const cargar = (id: number) =>
+  db.pieza.findUnique({
+    where: { id },
+    include: { eventos: { include: { usuario: true }, orderBy: { createdAt: "asc" } }, espacio: true, publicaciones: { select: { id: true } } },
+  });
+type Cargada = NonNullable<Awaited<ReturnType<typeof cargar>>>;
+
+/** Si ya salió (o está saliendo) en alguna red, la hora no se mueve: la publicación tiene que terminar. */
+const yaEmpezo = (p: Cargada) => p.publicaciones.length > 0 || Object.keys(publicadas(p)).length > 0;
+const esDuplicado = (e: unknown) => e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002";
+const diaDe = (p: Cargada) => p.fechaPublicacion.toISOString().slice(0, 10);
+
+type Quien = { usuarioId: string; origen?: Origen; ip?: string | null };
+
+/** Guarda la hora (o la quita) y deja el evento en la bitácora. El estado de la etapa «Publicación» no cambia. */
+async function guardar(p: Cargada, cuando: Date | null, q: Quien) {
+  const s = estadoEtapa(p, "publica").s;
+  await db.$transaction([
+    db.pieza.update({ where: { id: p.id }, data: { publicarEn: cuando } }),
+    db.evento.create({
+      data: {
+        piezaId: p.id, etapa: "publica", usuarioId: q.usuarioId, estadoAnterior: s, estadoNuevo: s, origen: q.origen ?? "WEB", ip: q.ip ?? null,
+        nota: cuando ? notaPublica(cuando, zonaDe(p.espacio)) : "Se quitó la hora de publicación.",
+      },
+    }),
+  ]);
+}
+
+/**
+ * Pone a la pieza el siguiente hueco libre de su espacio. Si ya tiene hora no la toca, salvo con `reasignar`
+ * (botón «Siguiente hueco libre» o cambio de la fecha de la pieza). Devuelve la hora que queda.
+ */
+export async function asignarHueco(piezaId: number, q: Quien, opc: { reasignar?: boolean; ahora?: Date } = {}): Promise<Date | null> {
+  for (let intento = 0; intento < 5; intento++) {
+    const p = await cargar(piezaId);
+    if (!p) return null;
+    if (p.publicarEn && (!opc.reasignar || yaEmpezo(p))) return p.publicarEn;
+    const ahora = opc.ahora ?? new Date();
+    const otras = await db.pieza.findMany({
+      where: { espacioId: p.espacioId, id: { not: p.id }, publicarEn: { gte: ahora } },
+      select: { publicarEn: true },
+    });
+    const hueco = siguienteHueco(p.espacio, { dia: diaDe(p), ahora }, otras.map((o) => o.publicarEn!));
+    if (p.publicarEn && +p.publicarEn === +hueco) return hueco;
+    try {
+      await guardar(p, hueco, q);
+      return hueco;
+    } catch (e) {
+      if (!esDuplicado(e)) throw e; // otra pieza tomó ese horario en el mismo instante: se busca el siguiente
+    }
+  }
+  throw new Error("No se pudo reservar un horario. Inténtalo de nuevo.");
+}
+
+/** Cambio a mano desde la ficha: un día y hora concretos, o `null` para quitar la hora. */
+export async function fijarHora(piezaId: number, cuando: Date | null, q: Quien) {
+  const p = await cargar(piezaId);
+  if (!p) throw new Error("La pieza no existe.");
+  if (yaEmpezo(p)) throw new Error("La pieza ya empezó a publicarse: la hora no se puede cambiar.");
+  if (!cuando) {
+    if (!p.publicarEn) throw new Error("La pieza no tiene hora de publicación.");
+    return guardar(p, null, q);
+  }
+  if (+cuando <= Date.now()) throw new Error("Esa hora ya pasó. Elige una hora futura o usa «Siguiente hueco libre».");
+  if (p.publicarEn && +p.publicarEn === +cuando) throw new Error("La pieza ya tiene esa hora.");
+  const ocupa = await db.pieza.findFirst({ where: { espacioId: p.espacioId, id: { not: p.id }, publicarEn: cuando }, select: { titulo: true } });
+  if (ocupa) throw new Error(`Ese horario ya lo tiene «${ocupa.titulo}». Elige otro.`);
+  try {
+    await guardar(p, cuando, q);
+  } catch (e) {
+    if (esDuplicado(e)) throw new Error("Otra pieza acaba de tomar ese horario. Elige otro.");
+    throw e;
+  }
+}
+
+/**
+ * Da su hueco a todas las piezas aprobadas y sin publicar que no tienen hora, por orden de fecha
+ * (las atrasadas van al primer hueco libre desde ahora). La usan `/api/publicar` y la carga inicial del build.
+ */
+export async function asignarHuecosPendientes(espacioId?: number) {
+  const ps = await db.pieza.findMany({
+    where: { tipo: "VIDEO_3D", publicarEn: null, ...(espacioId ? { espacioId } : {}) },
+    include: { eventos: { include: { usuario: true }, orderBy: { createdAt: "asc" } } },
+    orderBy: [{ fechaPublicacion: "asc" }, { id: "asc" }],
+  });
+  const sinHora = ps.filter(programable);
+  if (!sinHora.length) return 0;
+  const bot = await botUser();
+  let n = 0;
+  for (const p of sinHora) if (await asignarHueco(p.id, { usuarioId: bot.id, origen: "API" })) n++;
+  return n;
+}

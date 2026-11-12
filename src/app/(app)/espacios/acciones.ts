@@ -8,6 +8,7 @@ import { socioActual } from "@/lib/sesion";
 import { COOKIE_ESPACIO } from "@/lib/espacios";
 import { CHECKLIST, FORMATOS_ESPACIO, IDIOMAS, ESTILOS, checklistDe } from "@/lib/espacios-datos";
 import { listarPaginas } from "@/lib/publicar/meta";
+import { esHora, ordenarHorarios, zonaValida } from "@/lib/horarios";
 import type { Res } from "@/app/(app)/acciones";
 
 const ruta = (v: unknown) => { const s = String(v ?? "/"); return s.startsWith("/") && !s.startsWith("//") ? s : "/"; };
@@ -38,6 +39,8 @@ const Datos = z.object({
   reelsPorDia: z.coerce.number().int().min(1).max(3),
   videoLargo: z.enum(["semanal", "quincenal", "no"]),
   activo: z.boolean(),
+  horarios: z.array(z.string().refine(esHora, "Cada horario va como HH:MM, por ejemplo 18:30.")).min(1, "Agrega al menos un horario de publicación.").max(12, "Como mucho 12 horarios por día."),
+  zonaHoraria: z.string().refine(zonaValida, "Elige una zona horaria válida."),
 });
 
 const slugDe = (n: string) => n.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 34) || "espacio";
@@ -51,9 +54,10 @@ export async function accionGuardarEspacio(_: Res, f: FormData): Promise<Res> {
     idioma: s("idioma"), tono: s("tono"), estilo: s("estilo"), voz: s("voz"), musica: s("musica"), formatos: f.getAll("formatos"),
     fuentes: s("fuentes"), hashtags: s("hashtags"), reelsPorDia: s("reelsPorDia"), videoLargo: s("videoLargo"),
     activo: f.get("id") ? f.get("activo") === "on" : true,
+    horarios: f.getAll("horarios").map(String).filter(Boolean), zonaHoraria: s("zonaHoraria"),
   });
   if (!r.success) return { error: r.error.issues[0].message };
-  const { id, ...d } = r.data;
+  const { id, ...d } = { ...r.data, horarios: ordenarHorarios(r.data.horarios) };
   const repetido = await db.espacio.findFirst({ where: { nombre: d.nombre, ...(id ? { id: { not: id } } : {}) } });
   if (repetido) return { error: `Ya existe un espacio llamado «${d.nombre}».` };
 

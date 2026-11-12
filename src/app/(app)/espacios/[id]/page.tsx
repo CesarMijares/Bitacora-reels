@@ -5,6 +5,7 @@ import { fmt } from "@/lib/estado";
 import { socioActual } from "@/lib/sesion";
 import { espacioActivo, listaEspacios, pageIdDe } from "@/lib/espacios";
 import { formatosDe } from "@/lib/espacios-datos";
+import { horariosDe, zonaDe } from "@/lib/horarios";
 import { listarPaginas } from "@/lib/publicar/meta";
 import { ytConectado } from "@/lib/publicar/youtube";
 import { FormEspacio } from "@/components/FormEspacio";
@@ -50,6 +51,7 @@ export default async function ConfigEspacio({ params, searchParams }: { params: 
         <FormEspacio otros={otros} v={{
           id: e.id, nombre: e.nombre, nicho: e.nicho, publico: e.publico, promesa: e.promesa, idioma: e.idioma, tono: e.tono, estilo: e.estilo,
           voz: e.voz, musica: e.musica, formatos: formatosDe(e), fuentes: e.fuentes, hashtags: e.hashtags, reelsPorDia: e.reelsPorDia, videoLargo: e.videoLargo, activo: e.activo,
+          horarios: horariosDe(e), zonaHoraria: zonaDe(e),
         }} />
 
         <aside className="esp-lado">

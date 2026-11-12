@@ -2,12 +2,17 @@
 import { useActionState, useState } from "react";
 import { accionGuardarEspacio } from "@/app/(app)/espacios/acciones";
 import type { Res } from "@/app/(app)/acciones";
+import { ZONAS } from "@/lib/horarios";
 import { CAPACIDAD_MOTOR, ESTILOS, FORMATOS_ESPACIO, IDIOMAS, MUSICAS, TONOS, VIDEO_LARGO, type ValoresEspacio } from "@/lib/espacios-datos";
 
 /** Perfil editorial del espacio: lo que Claude usa para escribir, poner voz y armar cada video. */
 export function FormEspacio({ v, otros }: { v: ValoresEspacio; otros: number }) {
   const [res, action, pending] = useActionState<Res, FormData>(accionGuardarEspacio, null);
   const [ritmo, setRitmo] = useState(v.reelsPorDia);
+  const [horarios, setHorarios] = useState(v.horarios);
+  const [nuevaHora, setNuevaHora] = useState("");
+  const zonas = ZONAS.some(([k]) => k === v.zonaHoraria) ? ZONAS : [[v.zonaHoraria, v.zonaHoraria] as [string, string], ...ZONAS];
+  const agregarHora = () => { if (nuevaHora && !horarios.includes(nuevaHora)) setHorarios([...horarios, nuevaHora]); setNuevaHora(""); };
   const libres = CAPACIDAD_MOTOR - otros - ritmo;
   const opc = (lista: readonly string[], actual: string) => (lista.includes(actual) || !actual ? lista : [actual, ...lista]).map((x) => <option key={x}>{x}</option>);
   return (
@@ -76,6 +81,30 @@ export function FormEspacio({ v, otros }: { v: ValoresEspacio; otros: number }) 
         <span className="hint">Supuesto: el motor termina unos {CAPACIDAD_MOTOR} reels por noche. Lo ajustamos cuando lo midamos.</span>
         {v.id && <div className="field esp-activo"><span className="checks"><span><input type="checkbox" name="activo" id="e-activo" defaultChecked={v.activo} /><label htmlFor="e-activo">Espacio activo</label></span></span>
           <span className="hint">Un espacio archivado no aparece en el selector; sus piezas se conservan.</span></div>}
+      </div>
+
+      <div className="panel" id="horarios">
+        <h2>Horarios de publicación</h2>
+        <div className="field"><span className="lbl" id="e-horarios">Horarios del día</span>
+          <ul className="horarios" aria-labelledby="e-horarios">
+            {horarios.map((h, i) => (
+              <li key={i}>
+                <input type="time" name="horarios" value={h} required aria-label={`Horario ${i + 1}`}
+                  onChange={(ev) => setHorarios(horarios.map((x, j) => (j === i ? ev.target.value : x)))} />
+                <button type="button" className="btn-mini" onClick={() => setHorarios(horarios.filter((_, j) => j !== i))} disabled={horarios.length <= 1} aria-label={`Quitar el horario ${h}`}>Quitar</button>
+              </li>
+            ))}
+          </ul>
+          <div className="horarios-mas">
+            <input type="time" value={nuevaHora} onChange={(ev) => setNuevaHora(ev.target.value)} aria-label="Nuevo horario"
+              onKeyDown={(ev) => { if (ev.key === "Enter") { ev.preventDefault(); agregarHora(); } }} />
+            <button type="button" className="btn-mini" onClick={agregarHora} disabled={!nuevaHora || horarios.includes(nuevaHora) || horarios.length >= 12}>Agregar horario</button>
+            <button type="button" className="btn-mini" onClick={() => setHorarios([...new Set(horarios)].sort())} disabled={horarios.length < 2}>Ordenar</button>
+          </div>
+          <span className="hint">Cada video aprobado toma el siguiente horario libre de su día; si el día está lleno, pasa al siguiente. Al guardar quedan en orden. Las piezas que ya tienen hora la conservan.</span></div>
+        <div className="field"><label htmlFor="e-zona">Zona horaria de los horarios</label>
+          <select id="e-zona" name="zonaHoraria" defaultValue={v.zonaHoraria}>{zonas.map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select></div>
+        <p className="hint">Revisa en Instagram → Estadísticas → Horas de mayor actividad y en YouTube Studio → Público → Cuándo están conectados tus espectadores</p>
       </div>
 
       {res?.error && <p className="err" role="alert">{res.error}</p>}
