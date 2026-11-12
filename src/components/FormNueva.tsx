@@ -3,6 +3,7 @@ import { useActionState, useState } from "react";
 import type { TipoPieza } from "@prisma/client";
 import { accionNuevaPieza, type Res } from "@/app/(app)/acciones";
 import { FORMATOS, REDES, TIPO_N, esVideo } from "@/lib/etapas";
+import { RedNombre } from "@/components/RedIcono";
 
 export function FormNueva({ etapasTxt }: { etapasTxt: Record<TipoPieza, string> }) {
   const [res, action, pending] = useActionState<Res, FormData>(accionNuevaPieza, null);
@@ -24,7 +25,7 @@ export function FormNueva({ etapasTxt }: { etapasTxt: Record<TipoPieza, string> 
           {REDES.map((r) => { const off = !!r.soloVideo && !video; return (
             <span key={r.k}><input type="checkbox" name="redes" id={`nr-${r.k}`} value={r.k} disabled={off}
               defaultChecked={["INSTAGRAM", "TIKTOK", "FACEBOOK"].includes(r.k)} />
-              <label htmlFor={`nr-${r.k}`}>{r.n}</label></span>); })}
+              <label htmlFor={`nr-${r.k}`}><RedNombre red={r.k} size={14} /></label></span>); })}
         </div>
         <span className="hint">YouTube Shorts solo admite video.</span></div>
       <div className="row2">

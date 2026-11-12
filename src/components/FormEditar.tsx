@@ -4,6 +4,7 @@ import Link from "next/link";
 import type { Red, TipoPieza } from "@prisma/client";
 import { accionEditarPieza, type Res } from "@/app/(app)/acciones";
 import { FORMATOS, REDES, TIPO_N, esVideo } from "@/lib/etapas";
+import { RedNombre } from "@/components/RedIcono";
 
 export type PiezaEditable = {
   id: number; titulo: string; fecha: string; redes: Red[]; tipo: TipoPieza; formato: string;
@@ -29,7 +30,7 @@ export function FormEditar({ p }: { p: PiezaEditable }) {
             return (
               <span key={red.k}>
                 <input type="checkbox" name="redes" id={`e-red-${red.k}`} value={red.k} defaultChecked={p.redes.includes(red.k)} disabled={disabled} />
-                <label htmlFor={`e-red-${red.k}`}>{red.n}{yaSalio ? " (publicada)" : ""}</label>
+                <label htmlFor={`e-red-${red.k}`}><RedNombre red={red.k} size={14} nombre={red.n + (yaSalio ? " (publicada)" : "")} /></label>
                 {/* Una red ya publicada no se puede quitar: se envía igual aunque el control esté bloqueado */}
                 {yaSalio && <input type="hidden" name="redes" value={red.k} />}
               </span>

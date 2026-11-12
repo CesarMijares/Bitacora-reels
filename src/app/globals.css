@@ -103,7 +103,7 @@ td.reel a{color:var(--ink);font-weight:600;text-decoration:none} td.reel a:hover
 .field .checks input:checked+label{color:var(--accent)}
 .field .states input:checked+label{color:var(--c)}
 .chip.on{background:var(--tint-listo);color:var(--st-listo);border-color:transparent;font-weight:600}
-.redrow{display:grid;grid-template-columns:120px auto minmax(0,1fr);gap:4px 10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
+.redrow{display:grid;grid-template-columns:160px auto minmax(0,1fr);gap:4px 10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
 .redrow:last-child{border-bottom:0}
 .wa-wrap{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:20px}
 @media (max-width:820px){.wa-wrap{grid-template-columns:minmax(0,1fr)}}
@@ -606,3 +606,12 @@ th{background:#0A0F1B}
 /* Aviso legal de YouTube en la tarjeta de conexión */
 .conex-legal{font-size:11.5px;line-height:1.5;color:var(--ink-2)}
 .conex-legal a{color:var(--accent-ink)}
+
+/* Logos de redes */
+.red-n{display:inline-flex;align-items:center;gap:6px;min-width:0;vertical-align:middle}
+.red-ico{flex:none;display:inline-block}
+.red-ico-txt{display:inline-grid;place-items:center;border-radius:4px;background:#0A66C2;color:#fff;font-weight:700;line-height:1}
+.chip-red{display:inline-flex;align-items:center;gap:4px}
+.chip-red.on .red-ico{opacity:1}
+.chip-red:not(.on) .red-ico{opacity:.55}
+.conex-sigla .red-ico{display:block}

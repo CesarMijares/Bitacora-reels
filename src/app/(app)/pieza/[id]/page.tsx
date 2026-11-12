@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { ESTADO_N, ETAPAS, SIN_ENLACE, TIPO_N, esVideo, redN } from "@/lib/etapas";
 import { actual, atrasado, estadoEtapa, estadoRed, fdia, fmt, porAprobar, pubInfo, quien, redesDe, registradoDespues } from "@/lib/estado";
 import { FormRepublicar } from "@/components/FormRepublicar";
+import { RedNombre } from "@/components/RedIcono";
 import { socioActual } from "@/lib/sesion";
 import { Entregable, Pill, RedesChips, Timeline, cls } from "@/components/ui";
 import { FormAprobar } from "@/components/FormAprobar";
@@ -113,7 +114,7 @@ export default async function Ficha({ params }: { params: Promise<{ id: string }
                 : fila?.estado === "PROCESANDO" ? <Pill s="EN_CURSO" texto="Publicando" />
                 : fila?.estado === "MANUAL" ? <Pill s="EN_REVISION" texto="Subir a mano" /> : <Pill s="PENDIENTE" />;
               return (
-                <div className="redrow" key={k}><b>{redN(k)}</b>{pill}
+                <div className="redrow" key={k}><b><RedNombre red={k} /></b>{pill}
                   <span className="ev-meta">{i ? <>{fmt(i.cuando, u.zonaHoraria)}{reg ? ` (registrado ${reg})` : ""} · {i.orig.usuario.name} · <a className="ev-link" href={i.enlace || "#"} target="_blank" rel="noopener noreferrer">ver publicación</a>
                     {i.correcciones.length > 0 && <> · corregido por {i.ultimo.usuario.name}, {fmt(i.ultimo.createdAt, u.zonaHoraria)}</>}
                     {" · "}<Link className="ev-link" href={`/pieza/${p.id}/corregir?red=${k}`}>corregir</Link></> : fila?.estado === "ERROR" ? <span className="err">{fila.error}</span> : "Sin publicar"}</span>

@@ -1,5 +1,6 @@
 import type { Estado } from "@prisma/client";
 import { ESTADO_N, ETAPAS, REDES, esAudioSubido, esVideoSubido, redN } from "@/lib/etapas";
+import { RedIcono } from "@/components/RedIcono";
 import { cuandoPub, esCorreccion, fmt, publicadas, redesDe, type EventoU, type PiezaE } from "@/lib/estado";
 
 export const cls = (s: Estado) => "s-" + ESTADO_N[s].replace(/ /g, "-");
@@ -15,8 +16,8 @@ export function RedesChips({ p }: { p: PiezaE }) {
       {redesDe(p).map((k) => {
         const r = REDES.find((x) => x.k === k)!;
         return (
-          <span key={k} className={`chip${P[k] ? " on" : ""}`} title={`${r.n}${P[k] ? " · publicado" : " · sin publicar"}`} aria-label={`${r.n}, ${P[k] ? "publicado" : "sin publicar"}`}>
-            {r.c}
+          <span key={k} className={`chip chip-red${P[k] ? " on" : ""}`} title={`${r.n}${P[k] ? " · publicado" : " · sin publicar"}`} aria-label={`${r.n}, ${P[k] ? "publicado" : "sin publicar"}`}>
+            <RedIcono red={k} size={12} />{r.c}
           </span>
         );
       })}

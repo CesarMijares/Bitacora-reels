@@ -1,24 +1,25 @@
 import Link from "next/link";
 import { db } from "@/lib/db";
-import { redN } from "@/lib/etapas";
 import { fdia, fmt } from "@/lib/estado";
 import { socioActual } from "@/lib/sesion";
 import { cuentasMeta } from "@/lib/publicar/meta";
 import { ytConectado } from "@/lib/publicar/youtube";
 import { piezasParaPublicar } from "@/lib/publicar";
 import { TablaPaginada } from "@/components/Paginado";
+import { RedIcono, RedNombre } from "@/components/RedIcono";
+import type { Red } from "@prisma/client";
 
 export const dynamic = "force-dynamic";
 
 const ESTADO: Record<string, string> = { PROCESANDO: "Procesando", PUBLICADO: "Publicado", ERROR: "Error", MANUAL: "Subir a mano" };
 const CLS: Record<string, string> = { PROCESANDO: "s-En-curso", PUBLICADO: "s-Listo", ERROR: "s-Rechazado", MANUAL: "s-En-revisión" };
 
-function Conexion({ red, sigla, estado, children }: { red: string; sigla: string; estado: "ok" | "no" | "mano" | "error"; children: React.ReactNode }) {
+function Conexion({ red, k, estado, children }: { red: string; k: Red; estado: "ok" | "no" | "mano" | "error"; children: React.ReactNode }) {
   const txt = { ok: "Conectado", no: "Sin conectar", mano: "A mano", error: "Error" }[estado];
   return (
     <div className={`conex conex-${estado}`}>
       <div className="conex-top">
-        <span className="conex-sigla mono">{sigla}</span>
+        <span className="conex-sigla"><RedIcono red={k} size={20} /></span>
         <b>{red}</b>
         <span className="conex-estado"><span className="dot" />{txt}</span>
       </div>
@@ -56,13 +57,13 @@ export default async function Publicacion({ searchParams }: { searchParams: Prom
       {avisoYt && <p className="ok" role="status">{avisoYt}</p>}
 
       <div className="conexiones">
-        <Conexion red="Instagram" sigla="IG" estado={!meta.ok ? "error" : meta.c.ig ? "ok" : "no"}>
+        <Conexion red="Instagram" k="INSTAGRAM" estado={!meta.ok ? "error" : meta.c.ig ? "ok" : "no"}>
           <p className="ev-meta">{meta.ok ? (meta.c.ig ? `@${meta.c.ig}` : "Sin cuenta de Instagram vinculada a la página.") : meta.error}</p>
         </Conexion>
-        <Conexion red="Facebook" sigla="FB" estado={meta.ok ? "ok" : "error"}>
+        <Conexion red="Facebook" k="FACEBOOK" estado={meta.ok ? "ok" : "error"}>
           <p className="ev-meta">{meta.ok ? `Página «${meta.c.pagina}»` : meta.error}</p>
         </Conexion>
-        <Conexion red="YouTube Shorts" sigla="YT" estado={yt ? "ok" : "no"}>
+        <Conexion red="YouTube Shorts" k="YOUTUBE" estado={yt ? "ok" : "no"}>
           <p className="ev-meta">{yt ? `${yt.detalle} · desde ${fmt(yt.actualizado, u.zonaHoraria)}` : "Conecta el canal para publicar Shorts."}</p>
           <a className="btn ghost conex-btn" href="/api/youtube/conectar">{yt ? "Volver a conectar" : "Conectar YouTube"}</a>
           <p className="conex-legal">
@@ -73,7 +74,7 @@ export default async function Publicacion({ searchParams }: { searchParams: Prom
             <a href="/privacidad">Nuestra privacidad</a>
           </p>
         </Conexion>
-        <Conexion red="TikTok" sigla="TT" estado="mano">
+        <Conexion red="TikTok" k="TIKTOK" estado="mano">
           <p className="ev-meta">Hasta que TikTok apruebe la auditoría de la app: a las 19:00 llega un WhatsApp y el video y el texto están en la ficha.</p>
         </Conexion>
       </div>
@@ -94,7 +95,7 @@ export default async function Publicacion({ searchParams }: { searchParams: Prom
           {manuales.length ? (
             <ul className="pub-cola">
               {manuales.map((f) => (
-                <li key={f.id}><span className="tag">{redN(f.red)}</span><Link href={`/pieza/${f.piezaId}`}>{f.pieza.titulo}</Link><span className="mono hint">{fdia(f.pieza.fechaPublicacion)}</span></li>
+                <li key={f.id}><span className="tag"><RedNombre red={f.red} size={13} /></span><Link href={`/pieza/${f.piezaId}`}>{f.pieza.titulo}</Link><span className="mono hint">{fdia(f.pieza.fechaPublicacion)}</span></li>
               ))}
             </ul>
           ) : <p className="empty">Nada que subir a mano.</p>}
@@ -115,7 +116,7 @@ export default async function Publicacion({ searchParams }: { searchParams: Prom
           {filas.map((f) => (
             <tr key={f.id}>
               <td><Link href={`/pieza/${f.piezaId}`}>{f.pieza.titulo}</Link></td>
-              <td>{redN(f.red)}</td>
+              <td><RedNombre red={f.red} /></td>
               <td><span className={`pill ${CLS[f.estado]}`}><span className="dot" />{ESTADO[f.estado]}</span></td>
               <td style={{ minWidth: 200 }}>{f.enlace ? <a className="ev-link" href={f.enlace} target="_blank" rel="noopener noreferrer">ver publicación</a> : f.error ? <span className="err">{f.error}{f.estado === "ERROR" ? ` (intento ${f.intentos} de 3)` : ""}</span> : "—"}</td>
               <td className="mono">{fmt(f.updatedAt, u.zonaHoraria)}</td>
