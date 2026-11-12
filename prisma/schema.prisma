@@ -50,6 +50,13 @@ enum EstadoPub {
   MANUAL
 }
 
+enum EstadoViral {
+  PENDIENTE
+  ANALIZANDO
+  LISTO
+  ERROR
+}
+
 enum AvisoModo {
   TODOS
   TURNO
@@ -77,6 +84,7 @@ model User {
   piezasCreadas  Pieza[]        @relation("PiezaCreador")
   notificaciones Notificacion[]
   cambios        CambioPieza[]
+  virales        Viral[]        @relation("ViralCreador")
 }
 
 // Un espacio por nicho: sus cuentas, su estilo y su ritmo de producción.
@@ -102,7 +110,8 @@ model Espacio {
   activo      Boolean  @default(true)
   createdAt   DateTime @default(now()) @db.DateTime(3)
 
-  piezas Pieza[]
+  piezas  Pieza[]
+  virales Viral[]
 }
 
 model Pieza {
@@ -128,6 +137,7 @@ model Pieza {
   eventos        Evento[]
   cambios        CambioPieza[]
   publicaciones  PublicacionRed[]
+  virales        Viral[]
 
   @@index([fechaPublicacion])
   @@index([espacioId])
@@ -224,6 +234,34 @@ model Credencial {
   valor       String   @db.Text
   detalle     String?  @db.VarChar(200)
   actualizado DateTime @updatedAt @db.DateTime(3)
+}
+
+// Videos virales que un socio sube para que Claude los analice y los convierta en una pieza propia.
+model Viral {
+  id            Int         @id @default(autoincrement())
+  titulo        String      @db.VarChar(200)
+  videoUrl      String      @db.VarChar(500)
+  duracionSeg   Float?
+  vistas        String?     @db.VarChar(40)
+  origen        String?     @db.VarChar(80)
+  nota          String?     @db.Text
+  estado        EstadoViral @default(PENDIENTE)
+  transcripcion Json? // { texto, idioma, palabras: [{ t, ini, fin, hablante }] }
+  analisis      Json? // ver src/lib/viral.ts (AnalisisSchema)
+  error         String?     @db.Text
+  intentos      Int         @default(0)
+  espacioId     Int
+  espacio       Espacio     @relation(fields: [espacioId], references: [id])
+  creadoPorId   String
+  creadoPor     User        @relation("ViralCreador", fields: [creadoPorId], references: [id])
+  piezaId       Int?
+  pieza         Pieza?      @relation(fields: [piezaId], references: [id], onDelete: SetNull)
+  analizadoEn   DateTime?   @db.DateTime(3)
+  createdAt     DateTime    @default(now()) @db.DateTime(3)
+  updatedAt     DateTime    @updatedAt @db.DateTime(3)
+
+  @@index([estado])
+  @@index([espacioId])
 }
 
 // Tablas de NextAuth (adaptador de Prisma)
