@@ -1,3 +1,5 @@
+import Link from "next/link";
+import { cookies } from "next/headers";
 import { signOut } from "@/auth";
 import { piezasConEventos, socioActual } from "@/lib/sesion";
 import { porAprobar } from "@/lib/estado";
@@ -13,7 +15,8 @@ const iniciales = (n?: string | null) => (n ?? "?").split(/\s+/).filter(Boolean)
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const u = await socioActual();
-  const [esp, lista, todas] = await Promise.all([espacioActivo(), listaEspacios(), piezasConEventos()]);
+  const [esp, lista, todas, jar] = await Promise.all([espacioActivo(), listaEspacios(), piezasConEventos(), cookies()]);
+  const manualVisto = !!jar.get("manual_visto");
   const pend = porAprobar(todas);
   const pendDe = (id: number) => pend.filter((i) => i.p.espacioId === id).length;
   const opciones = lista.filter((e) => e.activo).map((e) => ({ id: e.id, nombre: e.nombre, nicho: e.nicho, siglas: siglas(e.nombre), pendientes: pendDe(e.id) }));
@@ -28,6 +31,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         </div>
         <Nav porAprobar={pendientes} />
         <div className="side-pie">
+          {!manualVisto && <Link className="manual-aviso" href="/manual"><b>¿Primera vez?</b> Mira el manual de la Bitácora</Link>}
           <div className="auto">
             <span className="mono-lbl">Producción automática</span>
             <span>Claude trabaja a la <b>1:23</b> y publica a las <b>19:00</b>.</span>
