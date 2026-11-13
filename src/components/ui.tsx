@@ -1,7 +1,7 @@
 import type { Estado } from "@prisma/client";
 import { ESTADO_N, ETAPAS, REDES, esAudioSubido, esVideoSubido, redN } from "@/lib/etapas";
 import { RedIcono } from "@/components/RedIcono";
-import { cuandoPub, esCorreccion, fmt, publicadas, redesDe, type EventoU, type PiezaE } from "@/lib/estado";
+import { cuandoPub, esCorreccion, esInicio, fmt, publicadas, redesDe, type EventoU, type PiezaE } from "@/lib/estado";
 
 export const cls = (s: Estado) => "s-" + ESTADO_N[s].replace(/ /g, "-");
 
@@ -36,7 +36,7 @@ export function Timeline({ p, eventos, tz }: { p: PiezaE; eventos: EventoU[]; tz
             <div className="when">{fmt(ev.createdAt, tz)}</div>
             <div className="rail"><i /></div>
             <div>
-              <div className="ev-head">{ev.red ? (ev.estadoNuevo === "RECHAZADO" ? `Publicación en ${redN(ev.red)} anulada para volver a publicar` : ev.estadoNuevo !== "LISTO" ? `Listo para subir a ${redN(ev.red)}` : esCorreccion(p, ev) ? `Corrección en ${redN(ev.red)}${ev.publicadoEn ? ` · nueva hora ${fmt(ev.publicadoEn, tz)}` : ""}` : `Publicado en ${redN(ev.red)} el ${fmt(cuandoPub(ev), tz)}`) : ev.etapa === "publica" && ev.estadoAnterior === ev.estadoNuevo ? "Hora de publicación" : `${et?.n ?? ev.etapa}: ${ESTADO_N[ev.estadoAnterior]} → ${ESTADO_N[ev.estadoNuevo]}`}</div>
+              <div className="ev-head">{ev.red ? (ev.estadoNuevo === "RECHAZADO" ? `Publicación en ${redN(ev.red)} anulada para volver a publicar` : ev.estadoNuevo !== "LISTO" ? `Listo para subir a ${redN(ev.red)}` : esCorreccion(p, ev) ? `Corrección en ${redN(ev.red)}${ev.publicadoEn ? ` · nueva hora ${fmt(ev.publicadoEn, tz)}` : ""}` : `Publicado en ${redN(ev.red)} el ${fmt(cuandoPub(ev), tz)}`) : ev.etapa === "publica" && ev.estadoAnterior === ev.estadoNuevo ? "Hora de publicación" : esInicio(ev) ? `${et?.n ?? ev.etapa}: inicia` : `${et?.n ?? ev.etapa}: ${ESTADO_N[ev.estadoAnterior]} → ${ESTADO_N[ev.estadoNuevo]}`}</div>
               <div className="ev-meta">{ev.usuario.name}{ev.origen === "API" ? " · por API" : ""}</div>
               {ev.nota && <div className="ev-note">{ev.nota}</div>}
               {ev.enlace && <a className="ev-link" href={ev.enlace} target="_blank" rel="noopener noreferrer">{ev.enlace.replace("https://", "")}</a>}

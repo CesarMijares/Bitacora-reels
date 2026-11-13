@@ -2,22 +2,15 @@ import Link from "next/link";
 import type { Estado, Red, TipoPieza } from "@prisma/client";
 import { db } from "@/lib/db";
 import { ESTADO_N, ETAPAS, REDES, TIPO_N, esVideo } from "@/lib/etapas";
-import { actual, atrasado, estadoEtapa, fdia, fmt, porAprobar, quien, redesDe, tzNombre, ultimo, type PiezaE } from "@/lib/estado";
+import { actual, atrasado, esInicio, estadoEtapa, fdia, fmt, porAprobar, quien, redesDe, tzNombre, ultimo, type PiezaE } from "@/lib/estado";
 import { piezasConEventos, socioActual } from "@/lib/sesion";
 import { espacioActivo } from "@/lib/espacios";
 import { Pill, RedesChips, cls } from "@/components/ui";
 import { ListaPaginada, TablaPaginada } from "@/components/Paginado";
+import { TableroFlujo, type Tarjeta } from "@/components/TableroFlujo";
 
 export const dynamic = "force-dynamic";
 
-/** Columnas del flujo: agrupan las etapas equivalentes de cada tipo de pieza. */
-const COLUMNAS = [
-  { n: "Idea", k: ["idea"] },
-  { n: "Guion", k: ["guion", "texto", "atom"] },
-  { n: "Voz · Diseño", k: ["voz", "diseno"] },
-  { n: "Video final · Revisión", k: ["video", "revision", "arte"] },
-  { n: "Publicación", k: ["publica"] },
-];
 const MAX_POR_COLUMNA = 5;
 
 function saludo(tz: string) {
@@ -40,7 +33,11 @@ export default async function Tablero({ searchParams }: { searchParams: Promise<
   const u = await socioActual();
   const tz = u.zonaHoraria;
   const { tipo, red, ver } = await searchParams;
-  const [todas, users] = await Promise.all([piezasConEventos((await espacioActivo()).id), db.user.findMany()]);
+  const espacio = await espacioActivo();
+  const [todas, users, pubs] = await Promise.all([
+    piezasConEventos(espacio.id), db.user.findMany(),
+    db.publicacionRed.findMany({ where: { pieza: { espacioId: espacio.id } }, select: { piezaId: true, red: true, estado: true } }),
+  ]);
 
   const aprobar = porAprobar(todas);
   const abiertas = todas.filter((p) => actual(p) !== null);
@@ -62,6 +59,16 @@ export default async function Tablero({ searchParams }: { searchParams: Promise<
     (!tipo || p.tipo === tipo) && (!red || redesDe(p).includes(red as Red)) &&
     (!ver || (ver === "late" ? atrasado(p) : actual(p) !== null)));
   const videos = todas.filter((p) => esVideo(p.tipo)).length;
+
+  // Tarjetas del flujo: al navegador solo va lo necesario para evaluar la regla de movimiento (sin IP ni datos de socios).
+  const tarjetas: Tarjeta[] = abiertas.map((p) => ({
+    id: p.id, titulo: p.titulo, fecha: fdia(p.fechaPublicacion), atrasada: atrasado(p),
+    p: {
+      tipo: p.tipo, redes: p.redes,
+      eventos: p.eventos.map((e) => ({ id: e.id, etapa: e.etapa, red: e.red, estadoNuevo: e.estadoNuevo, createdAt: e.createdAt, enlace: e.enlace, usuarioId: e.usuarioId })),
+      publicaciones: pubs.filter((x) => x.piezaId === p.id).map((x) => ({ red: x.red, estado: x.estado })),
+    },
+  }));
 
   return (
     <section className="dash">
@@ -112,30 +119,7 @@ export default async function Tablero({ searchParams }: { searchParams: Promise<
             {(["PENDIENTE", "EN_CURSO", "EN_REVISION", "LISTO", "RECHAZADO"] as const).map((s) => <Chip key={s} s={s} />)}
           </div>
         </div>
-        <div className="flujo-scroll">
-          <div className="flujo">
-            {COLUMNAS.map((col) => {
-              const piezas = abiertas.filter((p) => col.k.includes(actual(p)!.et.k));
-              return (
-                <div className="flujo-col" key={col.n}>
-                  <div className="flujo-col-cab"><span>{col.n}</span><span className="mono">{piezas.length}</span></div>
-                  {piezas.slice(0, MAX_POR_COLUMNA).map((p) => {
-                    const c = actual(p)!; const late = atrasado(p);
-                    return (
-                      <Link key={p.id} href={`/pieza/${p.id}`} className={`pc ${cls(c.s)}`}>
-                        <Chip s={c.s} texto={c.s === "EN_CURSO" && c.et.grupo === "BOT" ? "Claude trabajando" : undefined} />
-                        <span className="pc-t">{p.titulo}</span>
-                        <span className={`pc-m mono${late ? " late" : ""}`}>#{p.id} · {fdia(p.fechaPublicacion)}{late ? " · atrasada" : ""}</span>
-                      </Link>
-                    );
-                  })}
-                  {piezas.length > MAX_POR_COLUMNA && <a className="pc-mas" href="#todas">+{piezas.length - MAX_POR_COLUMNA} más</a>}
-                  {!piezas.length && <div className="pc-vacia">Nada en esta etapa.</div>}
-                </div>
-              );
-            })}
-          </div>
-        </div>
+        <TableroFlujo tarjetas={tarjetas} usuarioId={u.id} max={MAX_POR_COLUMNA} />
       </section>
 
       <div className="dos">
@@ -165,7 +149,7 @@ export default async function Tablero({ searchParams }: { searchParams: Promise<
                 <li key={e.id}>
                   <span className={`avatar${bot ? " avatar-ia" : ""}`}>{bot ? "IA" : (e.usuario.name ?? "?").slice(0, 2).toUpperCase()}</span>
                   <span>
-                    <b>{e.usuario.name}</b> · {et?.n ?? e.etapa}: {ESTADO_N[e.estadoAnterior]} → <b>{ESTADO_N[e.estadoNuevo]}</b> en <Link href={`/pieza/${p.id}`}>{p.titulo}</Link>
+                    <b>{e.usuario.name}</b> · {et?.n ?? e.etapa}: {esInicio(e) ? <b>inicia</b> : <>{ESTADO_N[e.estadoAnterior]} → <b>{ESTADO_N[e.estadoNuevo]}</b></>} en <Link href={`/pieza/${p.id}`}>{p.titulo}</Link>
                     {e.nota && e.estadoNuevo === "RECHAZADO" && <span className="act-nota">«{e.nota}»</span>}
                     <span className="mono act-cuando">{fmt(e.createdAt, tz)}</span>
                   </span>

@@ -11,6 +11,14 @@ export async function socioActual() {
   return u;
 }
 
+/** Socio con sesión iniciada, o null. Para los endpoints, que responden 401 en vez de redirigir. */
+export async function socioDeSesion() {
+  const s = await auth();
+  if (!s?.user?.id) return null;
+  const u = await db.user.findUnique({ where: { id: s.user.id } });
+  return u && u.rol === "SOCIO" && u.activo ? u : null;
+}
+
 /** Piezas con su bitácora; con espacioId, solo las de ese espacio. */
 export const piezasConEventos = (espacioId?: number) =>
   db.pieza.findMany({

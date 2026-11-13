@@ -4,15 +4,22 @@ import { ETAPAS, type EtapaDef, type Grupo } from "./etapas";
 export type EventoU = Evento & { usuario: User };
 export type PiezaE = Pieza & { eventos: EventoU[] };
 
-export const redesDe = (p: Pieza): Red[] => (Array.isArray(p.redes) ? (p.redes as Red[]) : []);
-const asc = (p: PiezaE) => [...p.eventos].sort((a, b) => +a.createdAt - +b.createdAt);
+/**
+ * Lo mínimo de una pieza para calcular su estado. Lo usa también el tablero en el navegador, que recibe
+ * las piezas sin los datos privados de la bitácora (IP, teléfonos).
+ */
+export type EvMin = Pick<Evento, "id" | "etapa" | "red" | "estadoNuevo" | "createdAt" | "enlace" | "usuarioId">;
+export type PiezaMin<E extends EvMin = EvMin> = Pick<Pieza, "tipo" | "redes"> & { eventos: E[] };
+
+export const redesDe = (p: Pick<Pieza, "redes">): Red[] => (Array.isArray(p.redes) ? (p.redes as Red[]) : []);
+const asc = <E extends EvMin>(p: { eventos: E[] }) => [...p.eventos].sort((a, b) => +a.createdAt - +b.createdAt);
 
 /** Un evento «publica» con estado Rechazado anula la publicación registrada en esa red (para volver a publicar). */
-const esAnulacion = (e: Evento) => e.etapa === "publica" && !!e.red && e.estadoNuevo === "RECHAZADO";
+const esAnulacion = (e: EvMin) => e.etapa === "publica" && !!e.red && e.estadoNuevo === "RECHAZADO";
 
 /** Primera publicación vigente en cada red (las anuladas no cuentan). */
-export function publicadas(p: PiezaE): Partial<Record<Red, EventoU>> {
-  const m: Partial<Record<Red, EventoU>> = {};
+export function publicadas<E extends EvMin>(p: PiezaMin<E>): Partial<Record<Red, E>> {
+  const m: Partial<Record<Red, E>> = {};
   for (const e of asc(p)) {
     if (esAnulacion(e)) delete m[e.red!];
     else if (e.etapa === "publica" && e.red && e.estadoNuevo === "LISTO" && !m[e.red]) m[e.red] = e;
@@ -78,9 +85,9 @@ export function estadoRed(p: PiezaE, red: Red, fila?: { estado: string; error: s
   return { puede: false, motivo: "Sin publicar" } as const;
 }
 
-export function estadoEtapa(p: PiezaE, k: string): { s: Estado; last: EventoU | null } {
+export function estadoEtapa<E extends EvMin>(p: PiezaMin<E>, k: string): { s: Estado; last: E | null } {
   let s: Estado = "PENDIENTE";
-  let last: EventoU | null = null;
+  let last: E | null = null;
   for (const e of asc(p)) if (e.etapa === k) { s = e.estadoNuevo; last = e; }
   // Las piezas creadas en la web (o antes de existir esta etapa) no pasan por aprobación de idea.
   if (k === "idea" && !last) s = "LISTO";
@@ -91,7 +98,7 @@ export function estadoEtapa(p: PiezaE, k: string): { s: Estado; last: EventoU | 
   return { s, last };
 }
 
-export function actual(p: PiezaE): { et: EtapaDef; s: Estado } | null {
+export function actual(p: PiezaMin): { et: EtapaDef; s: Estado } | null {
   for (const et of ETAPAS[p.tipo]) {
     const { s } = estadoEtapa(p, et.k);
     if (s !== "LISTO") return { et, s };
@@ -145,6 +152,10 @@ export function atrasado(p: PiezaE, ahora = new Date()): boolean {
   limite.setUTCHours(28, 59, 0, 0); // 23:59 en Ecuador (UTC-5) del día de publicación
   return limite < ahora && actual(p) !== null;
 }
+
+/** Marca de que la pieza pasó a una etapa desde el tablero (la etapa sigue Pendiente hasta que alguien la tome). */
+export const esInicio = (e: Pick<Evento, "etapa" | "estadoAnterior" | "estadoNuevo">) =>
+  e.etapa !== "publica" && e.estadoAnterior === "PENDIENTE" && e.estadoNuevo === "PENDIENTE";
 
 export const ultimo = (p: PiezaE) => asc(p).pop() ?? null;
 
