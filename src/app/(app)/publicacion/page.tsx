@@ -7,6 +7,9 @@ import { cuentasMeta } from "@/lib/publicar/meta";
 import { ytConectado } from "@/lib/publicar/youtube";
 import { piezasProgramadas } from "@/lib/publicar";
 import { cuandoTexto, horaLocal, horariosDe, zonaDe } from "@/lib/horarios";
+import { ttAuditada, ttConectado } from "@/lib/publicar/tiktok";
+import { AVISO_SIN_AUDITORIA, leerFicha } from "@/lib/publicar/tiktok-logica";
+import { redesDe } from "@/lib/estado";
 import { TablaPaginada } from "@/components/Paginado";
 import { RedIcono, RedNombre } from "@/components/RedIcono";
 import type { Red } from "@prisma/client";
@@ -34,9 +37,10 @@ export default async function Publicacion({ searchParams }: { searchParams: Prom
   const u = await socioActual();
   const { yt: avisoYt } = await searchParams;
   const esp = await espacioActivo();
-  const [meta, yt, filas, listas] = await Promise.all([
+  const [meta, yt, tt, filas, listas] = await Promise.all([
     cuentasMeta(pageIdDe(esp)).then((c) => ({ ok: true as const, c }), (e) => ({ ok: false as const, error: (e as Error).message })),
     ytConectado(esp.id),
+    ttConectado(esp.id),
     db.publicacionRed.findMany({ where: { pieza: { espacioId: esp.id } }, include: { pieza: true }, orderBy: { updatedAt: "desc" }, take: 70 }),
     piezasProgramadas(esp.id),
   ]);
@@ -51,7 +55,7 @@ export default async function Publicacion({ searchParams }: { searchParams: Prom
       <header className="pub-cab">
         <div>
           <h1>Publicación automática · {esp.nombre}</h1>
-          <p className="lead">Cada video aprobado sale a su hora. Horarios de este espacio: <b>{horas.join(", ")}</b> ({tzNombre(tz)}). TikTok llega como aviso para subirlo a mano.</p>
+          <p className="lead">Cada video aprobado sale a su hora. Horarios de este espacio: <b>{horas.join(", ")}</b> ({tzNombre(tz)}). {tt ? <>TikTok sale también, si sus datos están confirmados en la ficha{ttAuditada() ? "" : <> (<b>{AVISO_SIN_AUDITORIA.toLowerCase()}</b>)</>}.</> : "TikTok llega como aviso para subirlo a mano."}</p>
         </div>
         <div className="pub-reloj">
           <span className="mono-lbl">Próxima salida</span>
@@ -79,8 +83,15 @@ export default async function Publicacion({ searchParams }: { searchParams: Prom
             <a href="/privacidad">Nuestra privacidad</a>
           </p>
         </Conexion>
-        <Conexion red="TikTok" k="TIKTOK" estado="mano">
-          <p className="ev-meta">Hasta que TikTok apruebe la auditoría de la app: a la hora de publicación llega un WhatsApp y el video y el texto están en la ficha.</p>
+        <Conexion red="TikTok" k="TIKTOK" estado={tt ? "ok" : "mano"}>
+          <p className="ev-meta">{tt
+            ? `${tt.detalle} · desde ${fmt(tt.actualizado, u.zonaHoraria)}`
+            : "Sin cuenta conectada: a la hora de publicación llega un WhatsApp y el video y el texto están en la ficha."}</p>
+          {tt && !ttAuditada() && <p className="ev-meta"><b>{AVISO_SIN_AUDITORIA}.</b> Cada pieza necesita sus datos de TikTok confirmados en la ficha.</p>}
+          <a className="btn ghost conex-btn" href={tt ? `/espacios/${esp.id}#cuentas` : `/api/tiktok/conectar?espacio=${esp.id}`}>{tt ? "Administrar conexión" : "Conectar TikTok"}</a>
+          <p className="conex-legal">
+            Usa Login Kit y Content Posting API de TikTok. <a href="/privacidad">Nuestra privacidad</a>
+          </p>
         </Conexion>
       </div>
 
@@ -90,7 +101,9 @@ export default async function Publicacion({ searchParams }: { searchParams: Prom
           {listas.length ? (
             <ul className="pub-cola">
               {listas.map((p) => (
-                <li key={p.id}><span className="mono">{p.publicarEn ? cuandoTexto(p.publicarEn, tz) : "Sin hora"}</span><Link href={`/pieza/${p.id}`}>{p.titulo}</Link></li>
+                <li key={p.id}><span className="mono">{p.publicarEn ? cuandoTexto(p.publicarEn, tz) : "Sin hora"}</span><Link href={`/pieza/${p.id}`}>{p.titulo}</Link>
+                  {tt && redesDe(p).includes("TIKTOK") && !leerFicha(p.tiktok) && !p.publicaciones.some((f) => f.red === "TIKTOK") && <Link className="tag tag-late" href={`/pieza/${p.id}#tiktok`}>TikTok: falta confirmar</Link>}</li>
+
               ))}
             </ul>
           ) : <p className="empty">Nada pendiente: no hay videos aprobados sin publicar.</p>}

@@ -4,7 +4,7 @@ import { avanzarPublicaciones } from "@/lib/publicar";
 export const maxDuration = 60;
 
 /**
- * Avanza la publicación automática (Instagram, Facebook, YouTube; TikTok queda a mano).
+ * Avanza la publicación automática (Instagram, Facebook, YouTube y TikTok).
  * Publica las piezas aprobadas cuya hora (`publicarEn`) ya llegó. La tarea programada la llama desde 15 minutos
  * antes de cada horario hasta que «esperando» queda vacío y «pendientes» llega a 0.
  * Respuesta: `pasos` (lo que avanzó en esta llamada), `pendientes` (redes todavía «procesando»),

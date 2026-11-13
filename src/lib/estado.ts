@@ -70,6 +70,8 @@ export const esEnlaceDePublicacion = (red: Red, url?: string | null) => !!url &&
 export function estadoRed(p: PiezaE, red: Red, fila?: { estado: string; error: string | null; intentos: number } | null) {
   const info = pubInfo(p)[red];
   if (info && esEnlaceDePublicacion(red, info.enlace)) return { puede: false, motivo: "Publicada" } as const;
+  // TikTok confirma la publicación por API pero solo da el enlace del video en los posts públicos.
+  if (info && red === "TIKTOK" && fila?.estado === "PUBLICADO") return { puede: false, motivo: "Publicada" } as const;
   if (info) return { puede: true, motivo: "El enlace registrado no es de una publicación (por ejemplo, el perfil)." } as const;
   if (fila?.estado === "ERROR") return { puede: true, motivo: `Falló la publicación automática${fila.intentos >= 3 ? " (sin más reintentos)" : ""}: ${fila.error ?? "error"}` } as const;
   if (fila?.estado === "PROCESANDO") return { puede: false, motivo: "Publicando" } as const;

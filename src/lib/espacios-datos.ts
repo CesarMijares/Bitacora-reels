@@ -26,6 +26,7 @@ export const CHECKLIST = [
 ] as const;
 
 export const claveYoutube = (espacioId: number) => `youtube:${espacioId}`;
+export const claveTiktok = (espacioId: number) => `tiktok:${espacioId}`;
 export const siglas = (n: string) => n.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]!.toUpperCase()).join("") || "E";
 export const formatosDe = (e: { formatos: unknown }) => (Array.isArray(e.formatos) ? (e.formatos as string[]) : []);
 export const checklistDe = (e: { checklist: unknown }) =>

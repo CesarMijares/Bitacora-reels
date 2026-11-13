@@ -9,6 +9,7 @@ import { COOKIE_ESPACIO } from "@/lib/espacios";
 import { CHECKLIST, FORMATOS_ESPACIO, IDIOMAS, ESTILOS, checklistDe } from "@/lib/espacios-datos";
 import { listarPaginas } from "@/lib/publicar/meta";
 import { esHora, ordenarHorarios, zonaValida } from "@/lib/horarios";
+import { ttDesconectar } from "@/lib/publicar/tiktok";
 import type { Res } from "@/app/(app)/acciones";
 
 const ruta = (v: unknown) => { const s = String(v ?? "/"); return s.startsWith("/") && !s.startsWith("//") ? s : "/"; };
@@ -98,6 +99,16 @@ export async function accionPaginaFacebook(_: Res, f: FormData): Promise<Res> {
   await db.espacio.update({ where: { id }, data: { fbPageId: null } });
   revalidatePath("/", "layout");
   return { ok: "Página quitada del espacio." };
+}
+
+/** Desconecta la cuenta de TikTok del espacio: revoca el permiso en TikTok y borra los tokens guardados. */
+export async function accionDesconectarTikTok(_: Res, f: FormData): Promise<Res> {
+  await socioActual();
+  const id = Number(f.get("id"));
+  if (!(await db.espacio.findUnique({ where: { id } }))) return { error: "El espacio no existe." };
+  await ttDesconectar(id);
+  revalidatePath("/", "layout");
+  return { ok: "TikTok desconectado: se revocó el permiso y se borraron los tokens." };
 }
 
 /** Marca o desmarca un punto de la revisión de contenido auténtico. */

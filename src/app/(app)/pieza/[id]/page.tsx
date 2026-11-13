@@ -15,6 +15,9 @@ import { hashtagsDe } from "@/lib/espacios";
 import { FormHorario } from "@/components/FormHorario";
 import { cuandoTexto, diaLocal, horaLocal, horariosDe, zonaDe } from "@/lib/horarios";
 import { tzNombre } from "@/lib/estado";
+import { FormTikTok } from "@/components/FormTikTok";
+import { ttAuditada, ttConectado } from "@/lib/publicar/tiktok";
+import { AVISO_SIN_AUDITORIA, leerFicha, privacidadN } from "@/lib/publicar/tiktok-logica";
 
 export const dynamic = "force-dynamic";
 
@@ -24,6 +27,10 @@ export default async function Ficha({ params }: { params: Promise<{ id: string }
   const p = await db.pieza.findUnique({ where: { id: Number(id) }, include: { eventos: { include: { usuario: true }, orderBy: { createdAt: "asc" } }, cambios: { include: { usuario: true }, orderBy: { createdAt: "desc" } }, espacio: true } });
   if (!p) notFound();
   const [users, filas] = await Promise.all([db.user.findMany(), db.publicacionRed.findMany({ where: { piezaId: p.id } })]);
+  // TikTok: cuenta conectada del espacio y datos confirmados en la ficha
+  const conTikTok = redesDe(p).includes("TIKTOK") && esVideo(p.tipo);
+  const tt = conTikTok ? await ttConectado(p.espacioId) : null;
+  const fichaTt = leerFicha(p.tiktok);
   const cur = actual(p), late = atrasado(p), I = pubInfo(p), rev = porAprobar([p])[0];
   const medida = esVideo(p.tipo) ? `${p.duracionSeg} s` : p.tipo === "CARRUSEL" ? `${p.laminas} láminas` : "1 imagen";
   const etapas = ETAPAS[p.tipo];
@@ -136,12 +143,16 @@ export default async function Ficha({ params }: { params: Promise<{ id: string }
               const pill = i ? (st.puede ? <Pill s="EN_REVISION" texto="Enlace dudoso" /> : <Pill s="LISTO" texto="Publicado" />)
                 : fila?.estado === "ERROR" ? <Pill s="RECHAZADO" texto="Error" />
                 : fila?.estado === "PROCESANDO" ? <Pill s="EN_CURSO" texto="Publicando" />
-                : fila?.estado === "MANUAL" ? <Pill s="EN_REVISION" texto="Subir a mano" /> : <Pill s="PENDIENTE" />;
+                : fila?.estado === "MANUAL" ? <Pill s="EN_REVISION" texto="Subir a mano" />
+                : k === "TIKTOK" && tt && !fichaTt ? <Pill s="EN_REVISION" texto="TikTok: falta confirmar" /> : <Pill s="PENDIENTE" />;
+              const sinPub = k === "TIKTOK" && tt && !fila
+                ? (fichaTt ? `Confirmado · ${privacidadN(fichaTt.privacidad)}${ttAuditada() ? "" : ` (${AVISO_SIN_AUDITORIA})`}` : <a className="ev-link" href="#tiktok">Confirma los datos de TikTok para que se publique</a>)
+                : "Sin publicar";
               return (
                 <div className="redrow" key={k}><b><RedNombre red={k} /></b>{pill}
                   <span className="ev-meta">{i ? <>{fmt(i.cuando, u.zonaHoraria)}{reg ? ` (registrado ${reg})` : ""} · {i.orig.usuario.name} · <a className="ev-link" href={i.enlace || "#"} target="_blank" rel="noopener noreferrer">ver publicación</a>
                     {i.correcciones.length > 0 && <> · corregido por {i.ultimo.usuario.name}, {fmt(i.ultimo.createdAt, u.zonaHoraria)}</>}
-                    {" · "}<Link className="ev-link" href={`/pieza/${p.id}/corregir?red=${k}`}>corregir</Link></> : fila?.estado === "ERROR" ? <span className="err">{fila.error}</span> : "Sin publicar"}</span>
+                    {" · "}<Link className="ev-link" href={`/pieza/${p.id}/corregir?red=${k}`}>corregir</Link></> : fila?.estado === "ERROR" ? <span className="err">{fila.error}</span> : sinPub}</span>
                   <FormRepublicar piezaId={p.id} red={k} redNombre={redN(k)} puede={st.puede} motivo={st.motivo} />
                 </div>);
             })}
@@ -161,12 +172,18 @@ export default async function Ficha({ params }: { params: Promise<{ id: string }
           </div>
 
           {esVideo(p.tipo) && (() => {
-            const tt = redesDe(p).includes("TIKTOK") && !I.TIKTOK && estadoEtapa(p, "video").s === "LISTO";
+            // El kit manual queda de respaldo: sin cuenta conectada, si ya se avisó para subirlo a mano o si la publicación dio error.
+            const filaTt = filas.find((f) => f.red === "TIKTOK");
+            const kit = redesDe(p).includes("TIKTOK") && !I.TIKTOK && estadoEtapa(p, "video").s === "LISTO" && (!tt || filaTt?.estado === "MANUAL" || filaTt?.estado === "ERROR");
             const final = [...p.eventos].reverse().find((e) => e.etapa === "video" && e.enlace)?.enlace;
             const t = (red: Parameters<typeof textoPara>[1]) => textoPara(p, red, hashtagsDe(p.espacio));
             return (
               <>
-                {tt && final && (
+                {conTikTok && tt && !I.TIKTOK && filaTt?.estado !== "MANUAL" && (
+                  <FormTikTok piezaId={p.id} duracionSeg={p.duracionSeg} guardada={fichaTt} abierta={!fichaTt}
+                    confirmada={fichaTt ? `Confirmado por ${fichaTt.aceptado.socio}, ${fmt(new Date(fichaTt.aceptado.fecha), u.zonaHoraria)}.` : null} />
+                )}
+                {kit && final && (
                   <div className="panel">
                     <h2>Kit para subir a TikTok</h2>
                     <p className="ev-meta" style={{ marginTop: 0 }}>1. Abre el video y guárdalo en el celular. 2. Súbelo en TikTok con este texto. 3. Registra el enlace en «Registrar avance» → Publicación → TikTok.</p>

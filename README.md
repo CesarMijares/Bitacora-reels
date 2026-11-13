@@ -16,7 +16,7 @@ Stack: Next.js 15 (App Router) · TypeScript · Prisma 6 · MySQL · NextAuth v5
 | Ficha (`/pieza/[id]`) | Bitácora completa de la pieza, estado de la publicación en cada red y el historial de cambios de sus datos. |
 | Corregir publicación (`/pieza/[id]/corregir`) | Si se pegó mal el enlace o la hora de una publicación, se corrige desde la ficha. No borra nada: agrega un registro con quién corrigió, cuándo y por qué, y la ficha muestra el enlace vigente. |
 | Editar pieza (`/pieza/[id]/editar`) | Cambia título, fecha, redes, formato, duración o láminas, serie y carpeta de Drive. Cada campo que cambia queda en `CambioPieza` con quién y cuándo. El tipo no se edita porque de él dependen las etapas, y no se puede quitar una red donde ya se publicó. |
-| Publicación (`/publicacion`) | Estado de las conexiones (Instagram y Facebook, YouTube, TikTok), lo que está en cola hoy, lo que hay que subir a mano y los últimos intentos con su error. Botón «Conectar YouTube». |
+| Publicación (`/publicacion`) | Estado de las conexiones (Instagram y Facebook, YouTube, TikTok), lo que está en cola hoy, lo que hay que subir a mano y los últimos intentos con su error. Botones «Conectar YouTube» y «Conectar TikTok». |
 | Avisos WhatsApp (`/avisos`) | Preferencias de cada socio (todos los cambios, solo lo que le toca, pausado) y el historial de mensajes. |
 | Métricas (`/metricas`) | Horas por etapa, registros por persona, publicaciones por red y piezas por tipo, calculadas desde la bitácora. |
 
@@ -112,13 +112,20 @@ Una tarea programada de Claude llama a `POST /api/publicar` desde 15 minutos ant
 | Instagram | API de Instagram con inicio de sesión de Facebook: contenedor de Reel con la URL del video en Blob → Meta lo procesa → se publica. |
 | Facebook | Reels de la página: iniciar → subir por URL → publicar. |
 | YouTube | Short público con la API de datos de YouTube (permiso del canal guardado al pulsar «Conectar YouTube»). |
-| TikTok | A mano mientras la app no pase la auditoría de TikTok (sin auditoría todo queda privado). La pieza queda «lista para subir» con el video y el texto en la ficha, y llega un WhatsApp. |
+| TikTok | Publicación directa con la Content Posting API: inicia la publicación, sube el video en trozos y consulta el estado hasta que termina. Necesita la cuenta conectada en el espacio y los datos de TikTok confirmados en la ficha (privacidad, comentarios, dúos, stitch, contenido comercial); sin confirmar, la pieza muestra «TikTok: falta confirmar». Sin cuenta conectada queda a mano, como antes: «lista para subir» con el video y el texto en la ficha, y llega un WhatsApp. |
 
 Cada publicación queda en la bitácora a nombre de Claude con su enlace, y avisa por WhatsApp. Si una red falla, se reintenta hasta 3 veces y el error se ve en `/publicacion`. Los textos de cada red se editan en la ficha («Textos para publicar»); Claude los carga con `PATCH /api/piezas/:id`.
 
 Configuración:
 1. **Meta**: cuenta de Instagram profesional vinculada a la página de Facebook. En el Business Manager, al usuario del sistema asígnale la página y la cuenta de Instagram con control total y genera un token que no caduque, con la app de la Bitácora y los permisos `pages_show_list`, `pages_read_engagement`, `pages_manage_posts`, `instagram_basic`, `instagram_content_publish` y `business_management`. Cárgalo en `META_PUBLICAR_TOKEN` y el id de la página en `FB_PAGE_ID`.
 2. **YouTube**: en el proyecto de Google Cloud del login, activa «YouTube Data API v3», agrega la URI de redirección `https://TU-DOMINIO/api/youtube/callback` y pon la pantalla de consentimiento en producción (en modo de prueba el permiso vence a los 7 días). Luego, en `/publicacion`, «Conectar YouTube» con la cuenta dueña del canal.
+
+3. **TikTok**: en TikTok for Developers, app con **Login Kit** y **Content Posting API** («Direct Post» activado), scopes `user.info.basic`, `video.publish` y `video.upload`, y el redirect URI `https://TU-DOMINIO/api/tiktok/callback`. Carga `TIKTOK_CLIENT_KEY` y `TIKTOK_CLIENT_SECRET` en Vercel. Luego, en Espacios → Configurar → Cuentas del espacio, «Conectar TikTok». Los tokens se guardan cifrados con `AUTH_SECRET` (si cambia, hay que volver a conectar) y el `access_token` se renueva solo.
+   - Mientras la app no pase la auditoría de TikTok solo se puede publicar en «Solo yo» (y la cuenta de TikTok debe estar en privado). Cuando la aprueben, pon `TIKTOK_AUDITADA=1`.
+   - El video se sube desde el servidor (`FILE_UPLOAD`). Cuando el dominio esté verificado en «URL properties» de la app de TikTok, pon `TIKTOK_DOMINIO_VERIFICADO=1` y TikTok lo bajará de `APP_URL/api/tiktok/video/:id` (`PULL_FROM_URL`).
+   - Límites que respeta la app: 6 inicios por minuto y 15 posts al día por cuenta.
+
+Pruebas de la lógica de TikTok (tokens, ficha y troceo): `npm test`.
 
 ## API para Claude
 

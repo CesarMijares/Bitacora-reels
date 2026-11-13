@@ -8,6 +8,9 @@ import { formatosDe } from "@/lib/espacios-datos";
 import { horariosDe, zonaDe } from "@/lib/horarios";
 import { listarPaginas } from "@/lib/publicar/meta";
 import { ytConectado } from "@/lib/publicar/youtube";
+import { ttAuditada, ttConectado } from "@/lib/publicar/tiktok";
+import { AVISO_SIN_AUDITORIA } from "@/lib/publicar/tiktok-logica";
+import { FormDesconectarTikTok } from "@/components/FormDesconectarTikTok";
 import { FormEspacio } from "@/components/FormEspacio";
 import { FormPaginaFb } from "@/components/FormPaginaFb";
 import { RedIcono } from "@/components/RedIcono";
@@ -15,13 +18,13 @@ import { accionCambiarEspacio } from "../acciones";
 
 export const dynamic = "force-dynamic";
 
-export default async function ConfigEspacio({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ yt?: string; nuevo?: string }> }) {
+export default async function ConfigEspacio({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ yt?: string; tt?: string; nuevo?: string }> }) {
   const u = await socioActual();
-  const [{ id }, { yt: avisoYt, nuevo }] = await Promise.all([params, searchParams]);
+  const [{ id }, { yt: avisoYt, tt: avisoTt, nuevo }] = await Promise.all([params, searchParams]);
   const e = await db.espacio.findUnique({ where: { id: Number(id) } });
   if (!e) notFound();
-  const [esp, lista, yt, paginas, socios] = await Promise.all([
-    espacioActivo(), listaEspacios(), ytConectado(e.id), listarPaginas().catch((x) => x as Error),
+  const [esp, lista, yt, tt, paginas, socios] = await Promise.all([
+    espacioActivo(), listaEspacios(), ytConectado(e.id), ttConectado(e.id), listarPaginas().catch((x) => x as Error),
     db.user.findMany({ where: { rol: "SOCIO", activo: true }, orderBy: { name: "asc" } }),
   ]);
   const pageId = pageIdDe(e);
@@ -46,6 +49,7 @@ export default async function ConfigEspacio({ params, searchParams }: { params: 
       </header>
       {nuevo && <p className="ok" role="status">Espacio creado y elegido como espacio de trabajo. Ahora conecta sus cuentas.</p>}
       {avisoYt && <p className="ok" role="status">{avisoYt}</p>}
+      {avisoTt && <p className="ok" role="status">{avisoTt}</p>}
 
       <div className="esp-config">
         <FormEspacio otros={otros} v={{
@@ -76,8 +80,19 @@ export default async function ConfigEspacio({ params, searchParams }: { params: 
               </p>
             </div>
             <div className="esp-cuenta">
-              <div className="esp-cuenta-cab"><RedIcono red="TIKTOK" size={18} /><b>TikTok</b><span className="tag">A mano</span></div>
-              <p className="hint">Hasta que TikTok apruebe la app: llega un WhatsApp y el video y el texto quedan en la ficha.</p>
+              <div className="esp-cuenta-cab"><RedIcono red="TIKTOK" size={18} /><b>TikTok</b><span className={`tag ${tt ? "tag-uso" : ""}`}>{tt ? "Conectado" : "Sin cuenta"}</span></div>
+              <p className="hint">{tt
+                ? `${tt.detalle} · desde ${fmt(tt.actualizado, u.zonaHoraria)}${ttAuditada() ? "" : ` · ${AVISO_SIN_AUDITORIA}`}`
+                : "Sin cuenta conectada, TikTok se sube a mano: llega un WhatsApp y el video y el texto quedan en la ficha."}</p>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
+                <a className="btn ghost" href={`/api/tiktok/conectar?espacio=${e.id}`}>{tt ? "Volver a conectar" : "Conectar TikTok"}</a>
+                {tt && <FormDesconectarTikTok espacioId={e.id} />}
+              </div>
+              <p className="conex-legal">
+                Usa Login Kit y Content Posting API de TikTok: perfil básico y publicación de videos. Al conectar aceptas los{" "}
+                <a href="https://www.tiktok.com/legal/page/row/terms-of-service/es" target="_blank" rel="noopener noreferrer">Términos de TikTok</a>.{" "}
+                <a href="/privacidad">Nuestra privacidad</a>
+              </p>
             </div>
           </div>
 

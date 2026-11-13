@@ -131,6 +131,8 @@ model Pieza {
   // Textos de publicación por red: { INSTAGRAM, FACEBOOK, TIKTOK: "texto", YOUTUBE: { titulo, descripcion } }
   textos           Json?
   publicarEn       DateTime? @db.DateTime(3) // día y hora exactos de publicación (UTC)
+  // Datos de TikTok confirmados por un socio (ver FichaSchema en src/lib/publicar/tiktok-logica.ts). Sin ellos TikTok no se publica.
+  tiktok           Json?
   espacioId        Int       @default(1)
   espacio          Espacio   @relation(fields: [espacioId], references: [id])
   creadoPorId      String
@@ -232,7 +234,7 @@ model PublicacionRed {
   @@unique([piezaId, red])
 }
 
-// Credenciales que la app obtiene sola (por ejemplo, el permiso de YouTube del canal).
+// Credenciales que la app obtiene sola (el permiso de YouTube del canal; los tokens de TikTok, cifrados).
 model Credencial {
   clave       String   @id @db.VarChar(60)
   valor       String   @db.Text

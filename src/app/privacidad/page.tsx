@@ -5,7 +5,7 @@ export const metadata: Metadata = {
   description: "Qué datos usa la Bitácora Reels 3D, para qué y con quién se comparten.",
 };
 
-const ACTUALIZADA = "11 de noviembre de 2026";
+const ACTUALIZADA = "13 de noviembre de 2026";
 
 export default function Privacidad() {
   return (
@@ -51,7 +51,7 @@ export default function Privacidad() {
           <li><b>Aiven</b> (base de datos).</li>
           <li><b>Google</b> (inicio de sesión).</li>
           <li><b>Meta Platforms</b> (envío de avisos por la API de WhatsApp Business y publicación en Instagram y Facebook).</li>
-          <li><b>YouTube</b> y <b>ElevenLabs</b> (publicación de videos y generación de la voz; no reciben datos personales de los socios).</li>
+          <li><b>YouTube</b>, <b>TikTok</b> y <b>ElevenLabs</b> (publicación de videos y generación de la voz; no reciben datos personales de los socios).</li>
         </ul>
         <p>Algunos de estos proveedores almacenan la información fuera de Ecuador, principalmente en Estados Unidos.</p>
 
@@ -72,20 +72,36 @@ export default function Privacidad() {
             (Terceros con acceso a tu cuenta → Bitácora Reels 3D → Quitar acceso). Al revocarlo dejamos de publicar en YouTube y la app borra el token guardado en cuanto Google le informa que ya no es válido; si lo pides a <b>datos@iatalenthub.com</b>, también borramos el resto de datos de YouTube en un máximo de 7 días.</li>
         </ul>
 
-        <h2>7. Cuánto tiempo los guardamos</h2>
+        <h2>7. TikTok</h2>
+        <p>
+          La Bitácora usa <b>Login Kit</b> y la <b>Content Posting API</b> de TikTok para publicar, en la cuenta de TikTok que un
+          socio conecta a cada espacio, los videos que un socio ya aprobó. El uso de TikTok se rige por sus{" "}
+          <a className="ev-link" href="https://www.tiktok.com/legal/page/row/terms-of-service/es" target="_blank" rel="noopener noreferrer">Términos de Servicio</a>{" "}
+          y su{" "}
+          <a className="ev-link" href="https://www.tiktok.com/legal/page/row/privacy-policy/es" target="_blank" rel="noopener noreferrer">Política de Privacidad</a>.
+        </p>
+        <ul>
+          <li><b>Qué datos usamos de TikTok:</b> el perfil básico de la cuenta conectada (identificador, nombre, usuario y foto de perfil) y los ajustes que TikTok permite a esa cuenta al publicar (opciones de privacidad, si admite comentarios, dúos y stitch, y la duración máxima del video). Además, el permiso para publicar videos y consultar si la publicación terminó. No leemos videos, seguidores, mensajes, comentarios ni estadísticas.</li>
+          <li><b>Para qué:</b> para mostrar al socio en qué cuenta se va a publicar, para que elija la privacidad y las interacciones de cada video antes de publicarlo, y para subir el video con su texto.</li>
+          <li><b>Qué guardamos:</b> los tokens de acceso y de actualización, el identificador de la cuenta (<i>open_id</i>) y sus fechas de vencimiento, <b>cifrados</b> en la base de datos de acceso restringido (solo los usa el servidor; nunca se muestran en la app); el usuario de la cuenta; lo que el socio confirmó para cada video (privacidad, comentarios, dúos, stitch, contenido comercial, quién lo aceptó y cuándo) y el identificador y el enlace de cada publicación. La foto de perfil no se guarda: se consulta a TikTok cada vez.</li>
+          <li><b>Con quién se comparte:</b> con nadie. El video y su texto solo se envían a TikTok.</li>
+          <li><b>Cómo desconectar la cuenta:</b> en la app, en Espacios → Configurar → Cuentas del espacio → TikTok → «Desconectar»: revocamos el permiso en TikTok y borramos los tokens al momento. También puedes quitar el acceso desde la app de TikTok (Ajustes y privacidad → Seguridad y permisos → Permisos de apps y servicios → Bitácora Reels 3D → Quitar acceso); en ese caso dejamos de publicar y la app borra los tokens en cuanto TikTok le informa que ya no son válidos. Si lo pides a <b>datos@iatalenthub.com</b>, borramos también el resto de datos de TikTok en un máximo de 7 días.</li>
+        </ul>
+
+        <h2>8. Cuánto tiempo los guardamos</h2>
         <p>
           Los datos de cuenta y el número de WhatsApp se conservan mientras la persona sea socia del equipo. El registro de
           actividad no se edita ni se borra, porque es la prueba de quién aprobó cada entrega; se conserva mientras exista el proyecto.
         </p>
 
-        <h2>8. Tus derechos</h2>
+        <h2>9. Tus derechos</h2>
         <p>
           Conforme a la Ley Orgánica de Protección de Datos Personales del Ecuador, puedes pedir acceso, rectificación, eliminación u
           oposición al tratamiento de tus datos, así como la portabilidad, escribiendo a <b>datos@iatalenthub.com</b>. Responderemos
           en el plazo que fija la ley. También puedes dejar de recibir avisos de WhatsApp en cualquier momento desde la página «Avisos».
         </p>
 
-        <h2>9. Cambios</h2>
+        <h2>10. Cambios</h2>
         <p>Si esta política cambia, actualizaremos la fecha de arriba y avisaremos a los socios.</p>
         <p className="hint">Consulta también los <a className="ev-link" href="/terminos">Términos de servicio</a>.</p>
       </article>

@@ -10,6 +10,8 @@ import { espacioActivo } from "@/lib/espacios";
 import { REDES, esVideo } from "@/lib/etapas";
 import { cuandoTexto, instante, zonaDe } from "@/lib/horarios";
 import { asignarHueco, fijarHora } from "@/lib/programar";
+import { ttAuditada, ttCreador } from "@/lib/publicar/tiktok";
+import { privacidadN, validarFicha, type CreadorTikTok, type FichaTikTok } from "@/lib/publicar/tiktok-logica";
 
 export type Res = { ok?: string; error?: string } | null;
 
@@ -254,6 +256,52 @@ export async function accionTextos(_: Res, f: FormData): Promise<Res> {
   ]);
   revalidatePath(`/pieza/${id}`);
   return { ok: "Textos guardados." };
+}
+
+export type InfoTikTok = { creador: CreadorTikTok; auditada: boolean } | { error: string };
+
+/** Cuenta de TikTok conectada y lo que TikTok le permite ahora (creator_info). Se consulta al abrir la sección de la ficha. */
+export async function accionCreadorTikTok(piezaId: number): Promise<InfoTikTok> {
+  await socioActual();
+  const p = await db.pieza.findUnique({ where: { id: Number(piezaId) }, select: { espacioId: true } });
+  if (!p) return { error: "La pieza no existe." };
+  try {
+    return { creador: await ttCreador(p.espacioId), auditada: ttAuditada() };
+  } catch (e) {
+    return { error: (e as Error).message };
+  }
+}
+
+/** Confirma los datos de TikTok de la pieza (privacidad, interacciones, contenido comercial y aceptación). Sin esto TikTok no se publica. */
+export async function accionTikTok(_: Res, f: FormData): Promise<Res> {
+  const u = await socioActual();
+  const id = Number(f.get("pieza"));
+  const p = await db.pieza.findUnique({ where: { id } });
+  if (!p) return { error: "La pieza no existe." };
+  if (!(Array.isArray(p.redes) && p.redes.includes("TIKTOK"))) return { error: "TikTok no es una de las redes de esta pieza." };
+  const si = (k: string) => f.get(k) === "on";
+  try {
+    const creador = await ttCreador(p.espacioId);
+    const r = validarFicha({
+      privacidad: String(f.get("privacidad") ?? ""), comentarios: si("comentarios"), duo: si("duo"), stitch: si("stitch"),
+      comercial: si("comercial"), marcaPropia: si("marcaPropia"), marcaTerceros: si("marcaTerceros"), acepta: si("acepta"),
+    }, creador, { duracionSeg: p.duracionSeg, auditada: ttAuditada() });
+    if (!r.ok) return { error: r.error };
+    const tiktok: FichaTikTok = { ...r.datos, aceptado: { fecha: new Date().toISOString(), socioId: u.id, socio: u.name ?? u.email ?? "" } };
+    const m = tiktok.marca;
+    const resumen = [
+      privacidadN(tiktok.privacidad), `comentarios ${tiktok.comentarios ? "sí" : "no"}`, `dúos ${tiktok.duo ? "sí" : "no"}`, `stitch ${tiktok.stitch ? "sí" : "no"}`,
+      m ? `comercial: ${[m.propia && "tu marca", m.terceros && "contenido de marca"].filter(Boolean).join(" y ")}` : "no comercial",
+    ].join(" · ");
+    await db.$transaction([
+      db.pieza.update({ where: { id }, data: { tiktok } }),
+      db.cambioPieza.create({ data: { piezaId: id, usuarioId: u.id, campo: "Datos de TikTok", antes: p.tiktok ? "(anteriores)" : null, despues: resumen } }),
+    ]);
+    revalidatePath(`/pieza/${id}`);
+    return { ok: `TikTok confirmado: ${resumen}.` };
+  } catch (e) {
+    return { error: (e as Error).message };
+  }
 }
 
 /**

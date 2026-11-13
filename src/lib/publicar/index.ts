@@ -4,7 +4,9 @@
  *  - Instagram: crea el contenedor → espera a que Meta procese el video → publica.
  *  - Facebook: sube el Reel por URL y lo publica → espera a que quede listo.
  *  - YouTube: sube el Short público.
- *  - TikTok y LinkedIn: no se publican por API; la pieza queda «lista para subir a mano» y se avisa por WhatsApp.
+ *  - TikTok: publicación directa (inicia y sube el video → espera a que TikTok lo procese). Necesita la cuenta conectada
+ *    y los datos de TikTok confirmados en la ficha. Sin conexión queda «lista para subir a mano», como antes.
+ *  - LinkedIn: no se publica por API; la pieza queda «lista para subir a mano» y se avisa por WhatsApp.
  * Solo piezas Video 3D con el «Video final» aprobado y cuya hora de publicación (`publicarEn`) ya llegó.
  * Una pieza aprobada sin hora recibe primero el siguiente hueco libre de su espacio.
  */
@@ -18,8 +20,10 @@ import { registrarPublicacionAuto } from "@/lib/registrar";
 import { hashtagsDe, pageIdDe } from "@/lib/espacios";
 import { cuentasMeta, fbEstado, fbPublicar, igCrear, igEstado, igPublicar, type CuentasMeta } from "./meta";
 import { ytConectado, ytSubir } from "./youtube";
+import { esSinConexion, ttAuditada, ttConectado, ttCreador, ttDominioVerificado, ttEnlace, ttEstado, ttInicios, ttPublicar, ttRutaVideo } from "./tiktok";
+import { fichaVigente, leerFicha, postInfo, puedeIniciar, type CreadorTikTok } from "./tiktok-logica";
 
-const MANUALES: Red[] = ["TIKTOK", "LINKEDIN"];
+const MANUALES: Red[] = ["LINKEDIN"];
 const MAX_INTENTOS = 3;
 const ESPERA_MAX_MS = 60 * 60e3; // si Meta no termina de procesar en una hora, se marca error
 
@@ -91,6 +95,9 @@ export async function avanzarPublicaciones(limiteMs = 45e3): Promise<{ pasos: Pa
   const pasos: Paso[] = [];
   const metas = new Map<string, CuentasMeta | string>(); // página → cuentas, o el error al leerlas
   const yts = new Map<number, boolean>(); // espacio → canal de YouTube conectado
+  const tts = new Map<number, CreadorTikTok | null>(); // espacio → cuenta de TikTok (null = sin conexión)
+  const previewHost = process.env.VERCEL_BRANCH_URL ?? process.env.VERCEL_URL;
+  const app = process.env.APP_URL || (previewHost ? `https://${previewHost}` : "");
 
   // Una pieza aprobada sin hora recibe primero su hueco (queda al menos 15 minutos en el futuro: no sale en esta llamada).
   await asignarHuecosPendientes().catch(() => 0);
@@ -108,12 +115,68 @@ export async function avanzarPublicaciones(limiteMs = 45e3): Promise<{ pasos: Pa
       const anotar = (estado: string, detalle?: string) => pasos.push({ pieza: p.id, titulo: p.titulo, red, estado, detalle });
       const texto = textoPara(p, red, tags);
       try {
-        // TikTok y LinkedIn: a mano
-        if (MANUALES.includes(red)) {
-          if (!fila) {
-            await db.publicacionRed.create({ data: { piezaId: p.id, red, estado: "MANUAL" } });
-            await registrarPublicacionAuto(p.id, red, { manual: true, enlace: video, nota: `Sube el video a ${redN(red)} con el texto de la ficha y registra el enlace.` });
-            anotar("MANUAL", "aviso enviado");
+        // A mano: LinkedIn siempre; TikTok si la cuenta no está conectada (respaldo con el kit de la ficha)
+        const aMano = async () => {
+          if (fila) return;
+          await db.publicacionRed.create({ data: { piezaId: p.id, red, estado: "MANUAL" } });
+          await registrarPublicacionAuto(p.id, red, { manual: true, enlace: video, nota: `Sube el video a ${redN(red)} con el texto de la ficha y registra el enlace.` });
+          anotar("MANUAL", "aviso enviado");
+        };
+        if (MANUALES.includes(red)) { await aMano(); continue; }
+
+        if (red === "TIKTOK") {
+          if (fila?.estado === "MANUAL") continue; // ya se avisó para subirlo a mano
+          if (!tts.has(p.espacioId)) {
+            tts.set(p.espacioId, !(await ttConectado(p.espacioId)) ? null : await ttCreador(p.espacioId).catch((e) => { if (esSinConexion(e)) return null; throw e; }));
+          }
+          const creador = tts.get(p.espacioId);
+          if (!creador) {
+            anotar("SIN_CONEXION", `TikTok no está conectado en «${p.espacio.nombre}»`);
+            if (!fila) await aMano();
+            continue;
+          }
+          const sinConexion = async (e: unknown) => {
+            if (!esSinConexion(e)) return false;
+            tts.set(p.espacioId, null);
+            anotar("SIN_CONEXION", (e as Error).message);
+            return true;
+          };
+
+          if (fila?.estado === "PROCESANDO") {
+            if (Date.now() - +fila.updatedAt > ESPERA_MAX_MS) { anotar("ERROR", await fallo(p.id, red, new Error("TikTok tardó más de una hora en procesar el video."))); continue; }
+            if (!fila.externoId) continue;
+            try {
+              const st = await ttEstado(p.espacioId, fila.externoId);
+              if (st.estado === "PUBLISH_COMPLETE") {
+                const enlace = ttEnlace(creador.usuario, st.postId);
+                await db.publicacionRed.update({ where: { id: fila.id }, data: { estado: "PUBLICADO", enlace } });
+                const privado = leerFicha(p.tiktok)?.privacidad === "SELF_ONLY";
+                await registrarPublicacionAuto(p.id, red, { enlace, nota: `Publicado automáticamente por la Bitácora${privado ? " (visible solo para la cuenta)" : ""}.` });
+                anotar("PUBLICADO", enlace);
+              } else if (st.estado === "FAILED") {
+                anotar("ERROR", await fallo(p.id, red, new Error(`TikTok no pudo publicar el video: ${st.motivo || "sin detalle"}`)));
+              } else anotar("PROCESANDO", st.estado || "en proceso");
+            } catch (e) { if (!(await sinConexion(e))) throw e; }
+            continue;
+          }
+          if (fila && fila.estado !== "ERROR") continue;
+
+          const ficha = leerFicha(p.tiktok);
+          if (!ficha) { anotar("FALTA_CONFIRMAR", "TikTok: falta confirmar"); continue; }
+          if (fila && fila.intentos >= MAX_INTENTOS) continue;
+          try {
+            const limite = puedeIniciar(await ttInicios(p.espacioId), Date.now());
+            if (!limite.ok) { anotar("EN_ESPERA", limite.motivo); continue; }
+            if (!(await tomar(p.id, red, fila))) continue;
+            const caducada = fichaVigente(ficha, creador, { duracionSeg: p.duracionSeg, auditada: ttAuditada() });
+            if (caducada) { anotar("ERROR", await fallo(p.id, red, new Error(caducada))); continue; }
+            const pull = ttDominioVerificado() && app ? `${app}${ttRutaVideo(p.id)}` : null;
+            await ttPublicar(p.espacioId, video, postInfo(ficha, creador, texto.descripcion), pull,
+              (id) => db.publicacionRed.update({ where: { piezaId_red: { piezaId: p.id, red } }, data: { externoId: id } }));
+            anotar("PROCESANDO", pull ? "TikTok está bajando el video" : "video subido a TikTok");
+          } catch (e) {
+            if (await sinConexion(e)) await db.publicacionRed.deleteMany({ where: { piezaId: p.id, red, estado: "PROCESANDO", externoId: null } });
+            else anotar("ERROR", await fallo(p.id, red, e).catch(() => (e as Error).message));
           }
           continue;
         }

@@ -15,7 +15,7 @@ export function FormTextos({ piezaId, t, redes }: { piezaId: number; t: TextosFo
     <form action={action}>
       <input type="hidden" name="pieza" value={piezaId} />
       {redes.includes("INSTAGRAM") && campo("INSTAGRAM", "Instagram", 4, 2200)}
-      {redes.includes("TIKTOK") && campo("TIKTOK", "TikTok (se sube a mano)", 3, 2200)}
+      {redes.includes("TIKTOK") && campo("TIKTOK", "TikTok", 3, 2200)}
       {redes.includes("FACEBOOK") && campo("FACEBOOK", "Facebook", 3)}
       {redes.includes("YOUTUBE") && <>{campo("YT_TITULO", "YouTube · título (máx. 100)", 1, 100)}{campo("YT_DESC", "YouTube · descripción", 3)}</>}
       {res?.error && <p className="err" role="alert">{res.error}</p>}

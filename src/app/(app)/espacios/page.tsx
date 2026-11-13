@@ -3,7 +3,7 @@ import { db } from "@/lib/db";
 import { actual, porAprobar } from "@/lib/estado";
 import { piezasConEventos, socioActual } from "@/lib/sesion";
 import { espacioActivo, listaEspacios, pageIdDe } from "@/lib/espacios";
-import { CAPACIDAD_MOTOR, claveYoutube, siglas } from "@/lib/espacios-datos";
+import { CAPACIDAD_MOTOR, claveTiktok, claveYoutube, siglas } from "@/lib/espacios-datos";
 import { listarPaginas } from "@/lib/publicar/meta";
 import { RedIcono } from "@/components/RedIcono";
 import { accionCambiarEspacio } from "./acciones";
@@ -14,7 +14,7 @@ export default async function Espacios() {
   await socioActual();
   const [esp, lista, todas, creds, paginas] = await Promise.all([
     espacioActivo(), listaEspacios(), piezasConEventos(),
-    db.credencial.findMany({ where: { clave: { startsWith: "youtube:" } } }),
+    db.credencial.findMany({ where: { OR: [{ clave: { startsWith: "youtube:" } }, { clave: { startsWith: "tiktok:" } }] }, select: { clave: true, detalle: true } }),
     listarPaginas().catch((e) => e as Error),
   ]);
   const pend = porAprobar(todas);
@@ -27,6 +27,7 @@ export default async function Espacios() {
     return {
       e, pageId, pag,
       yt: creds.find((c) => c.clave === claveYoutube(e.id)) ?? null,
+      tt: creds.find((c) => c.clave === claveTiktok(e.id)) ?? null,
       cola: ps.filter((p) => actual(p)).length, publicadas: ps.filter((p) => !actual(p)).length,
       porAprobar: pend.filter((i) => i.p.espacioId === e.id).length,
     };
@@ -52,7 +53,7 @@ export default async function Espacios() {
       {paginas instanceof Error && <p className="err" role="alert">No pude leer las páginas de Meta: {paginas.message}</p>}
 
       <div className="esp-grid">
-        {datos.map(({ e, pageId, pag, yt, cola, publicadas, porAprobar: n }) => (
+        {datos.map(({ e, pageId, pag, yt, tt, cola, publicadas, porAprobar: n }) => (
           <article key={e.id} className={`panel esp-card${e.id === esp.id ? " activo" : ""}${e.activo ? "" : " archivado"}`}>
             <div className="esp-card-cab">
               <span className="espacio-ico">{siglas(e.nombre)}</span>
@@ -64,7 +65,7 @@ export default async function Espacios() {
               <li><RedIcono red="INSTAGRAM" size={15} /><span>{pag?.ig ? `@${pag.ig}` : pageId ? "Sin Instagram vinculado" : "Sin cuenta"}</span></li>
               <li><RedIcono red="FACEBOOK" size={15} /><span>{pag ? pag.nombre : pageId ? `Página ${pageId}` : "Sin página"}</span></li>
               <li><RedIcono red="YOUTUBE" size={15} /><span>{yt ? yt.detalle ?? "Canal conectado" : "Sin canal"}</span></li>
-              <li><RedIcono red="TIKTOK" size={15} /><span>A mano</span></li>
+              <li><RedIcono red="TIKTOK" size={15} /><span>{tt ? tt.detalle ?? "Cuenta conectada" : "A mano (sin cuenta)"}</span></li>
             </ul>
             <dl className="esp-num">
               <div><dt>En producción</dt><dd>{cola}</dd></div>
