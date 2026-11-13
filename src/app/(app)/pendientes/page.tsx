@@ -5,6 +5,7 @@ import { actual, atrasado, fdia, miembros, nombreGrupo, tomadoPor } from "@/lib/
 import { piezasConEventos, socioActual } from "@/lib/sesion";
 import { espacioActivo } from "@/lib/espacios";
 import { Pill, RedesChips } from "@/components/ui";
+import { Carrusel } from "@/components/Carrusel";
 
 export const dynamic = "force-dynamic";
 
@@ -24,19 +25,21 @@ export default async function Pendientes() {
     <section>
       <h1>Pendientes de {u.name}</h1>
       <p className="lead">Área: {u.area}. Ves también los guiones por aprobar y lo que pueda tomar cualquiera de tu grupo.</p>
-      <div className="cards">
-        {items.length ? items.map(({ p, cur, txt }) => (
-          <div className="card" key={p.id}>
-            <div style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "center" }}>
-              <span className={`mono ${atrasado(p) ? "late" : ""}`}>Publica {fdia(p.fechaPublicacion)}{atrasado(p) ? " · atrasada" : ""}</span><Pill s={cur.s} />
+      {items.length ? (
+        <Carrusel etiqueta={`Pendientes de ${u.name}`}>
+          {items.map(({ p, cur, txt }) => (
+            <div className="card" key={p.id}>
+              <div style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "center" }}>
+                <span className={`mono ${atrasado(p) ? "late" : ""}`}>Publica {fdia(p.fechaPublicacion)}{atrasado(p) ? " · atrasada" : ""}</span><Pill s={cur.s} />
+              </div>
+              <h3>{p.titulo}</h3>
+              <div className="ev-meta">{txt}: <b>{cur.et.n}</b> · {TIPO_N[p.tipo]}</div>
+              <div><RedesChips p={p} /></div>
+              <Link className="btn ghost card-accion" href={cur.s === "EN_REVISION" ? `/pieza/${p.id}` : `/registrar?pieza=${p.id}`} style={{ textAlign: "center", textDecoration: "none" }}>{cur.s === "EN_REVISION" ? "Aprobar o rechazar" : "Registrar avance"}</Link>
             </div>
-            <h3>{p.titulo}</h3>
-            <div className="ev-meta">{txt}: <b>{cur.et.n}</b> · {TIPO_N[p.tipo]}</div>
-            <div><RedesChips p={p} /></div>
-            <Link className="btn ghost" href={cur.s === "EN_REVISION" ? `/pieza/${p.id}` : `/registrar?pieza=${p.id}`} style={{ textAlign: "center", textDecoration: "none" }}>{cur.s === "EN_REVISION" ? "Aprobar o rechazar" : "Registrar avance"}</Link>
-          </div>
-        )) : <p className="empty">No tienes nada pendiente.</p>}
-      </div>
+          ))}
+        </Carrusel>
+      ) : <p className="empty">No tienes nada pendiente.</p>}
     </section>
   );
 }

@@ -138,6 +138,7 @@ a{color:var(--accent)}
 .carrusel-pista::-webkit-scrollbar{display:none}
 .carrusel-item{scroll-snap-align:start;min-width:0;display:flex}
 .carrusel-item>.card{flex:1;min-width:0}
+.card>.card-accion{margin-top:auto}
 .carrusel-flecha{flex:none;width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:var(--panel);color:var(--ink);display:grid;place-items:center;cursor:pointer;transition:background .15s,opacity .15s}
 .carrusel-flecha:hover:not(:disabled){background:var(--accent);border-color:var(--accent);color:var(--panel)}
 .carrusel-flecha:disabled{opacity:.35;cursor:default}
