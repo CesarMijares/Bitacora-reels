@@ -186,12 +186,43 @@ export async function ttPublicar(espacioId: number, videoUrl: string, post: Post
   return d.publish_id;
 }
 
+/**
+ * Publica una o varias fotos (modo foto). TikTok solo las acepta con PULL_FROM_URL desde un dominio verificado:
+ * `urls` son las direcciones de las láminas en nuestro dominio. La primera es la portada.
+ */
+export async function ttPublicarFotos(espacioId: number, urls: string[], post: ReturnType<typeof import("./tiktok-logica").postInfoFoto>, alIniciar: (publishId: string) => Promise<unknown>) {
+  const d = await api<{ publish_id?: string }>(espacioId, "/v2/post/publish/content/init/", {
+    post_info: post,
+    source_info: { source: "PULL_FROM_URL", photo_cover_index: 0, photo_images: urls },
+    post_mode: "DIRECT_POST",
+    media_type: "PHOTO",
+  });
+  const t = await leer(espacioId);
+  await guardar(espacioId, { ...t, inicios: anotarInicio(t.inicios ?? [], Date.now()) });
+  if (!d.publish_id) throw new Error("TikTok no devolvió el identificador de la publicación.");
+  await alIniciar(d.publish_id);
+  return d.publish_id;
+}
+
 /** Estado de una publicación iniciada. */
 export async function ttEstado(espacioId: number, publishId: string) {
   // «publicaly» es la ortografía de la API de TikTok.
   const d = await api<{ status?: string; fail_reason?: string; publicaly_available_post_id?: (string | number)[] }>(espacioId, "/v2/post/publish/status/fetch/", { publish_id: publishId });
   const postId = d.publicaly_available_post_id?.[0];
   return { estado: d.status ?? "", motivo: d.fail_reason ?? "", postId: postId ? String(postId) : null };
+}
+
+/**
+ * Vistas e interacciones de un video (Display API, `/v2/video/query/`). Necesita el scope `video.list`, que se pide
+ * cuando la app esté aprobada: mientras la cuenta conectada no lo tenga, devuelve null y TikTok no se mide.
+ */
+export async function ttVideoStats(espacioId: number, videoId: string) {
+  const t = await leer(espacioId).catch(() => null);
+  if (!t || !t.scope.split(/[,\s]+/).includes("video.list")) return null;
+  const d = await api<{ videos?: { view_count?: number; like_count?: number; comment_count?: number; share_count?: number }[] }>(
+    espacioId, "/v2/video/query/?fields=id,view_count,like_count,comment_count,share_count", { filters: { video_ids: [videoId] } });
+  const v = d.videos?.[0];
+  return v ? { vistas: v.view_count ?? null, meGusta: v.like_count ?? null, comentarios: v.comment_count ?? null, compartidos: v.share_count ?? null } : null;
 }
 
 /** Enlace del post si TikTok dio su id (solo en posts públicos); si no, el perfil de la cuenta. */

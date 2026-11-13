@@ -8,6 +8,10 @@ export type EtapaDef = { k: string; n: string; grupo: Grupo; aprueba?: boolean }
 /** Primera etapa de todas las piezas: un socio aprueba la idea antes de que Claude escriba nada. */
 const IDEA: EtapaDef = { k: "idea", n: "Idea", grupo: "SOCIOS" };
 
+/**
+ * Imagen y carrusel siguen el mismo camino que el video, con láminas: Claude escribe el guion de láminas
+ * (`laminas.json`), el motor saca el arte final (un PNG por lámina) y un socio aprueba cada entrega.
+ */
 export const ETAPAS: Record<TipoPieza, EtapaDef[]> = {
   // Línea automática: Claude escribe, ElevenLabs pone la voz por API, el motor arma el video final
   // (voz, música y subtítulos) y un socio lo aprueba. Si un editor prefiere editarlo, toma «Video final» (En curso).
@@ -26,22 +30,20 @@ export const ETAPAS: Record<TipoPieza, EtapaDef[]> = {
   ],
   IMAGEN: [
     IDEA,
-    { k: "texto", n: "Texto", grupo: "BOT", aprueba: true },
-    { k: "diseno", n: "Diseño", grupo: "BOT", aprueba: true },
-    { k: "revision", n: "Revisión", grupo: "EDITORES" },
+    { k: "guion", n: "Textos", grupo: "BOT", aprueba: true },
+    { k: "arte", n: "Arte final", grupo: "BOT", aprueba: true },
     { k: "publica", n: "Publicación", grupo: "SOCIOS" },
   ],
   CARRUSEL: [
     IDEA,
-    { k: "texto", n: "Guion de láminas", grupo: "BOT", aprueba: true },
-    { k: "diseno", n: "Diseño de láminas", grupo: "BOT", aprueba: true },
-    { k: "revision", n: "Revisión", grupo: "EDITORES" },
+    { k: "guion", n: "Guion de láminas", grupo: "BOT", aprueba: true },
+    { k: "arte", n: "Arte final", grupo: "BOT", aprueba: true },
     { k: "publica", n: "Publicación", grupo: "SOCIOS" },
   ],
 };
 
 /** Etapas que el bot (Claude) puede registrar por API. Las que llevan aprobación solo las deja En curso o En revisión. */
-export const BOT_PUEDE = ["idea", "guion", "voz", "video", "texto", "diseno"];
+export const BOT_PUEDE = ["idea", "guion", "voz", "video", "arte"];
 
 /** Enlaces válidos como entregable: Google Drive/Docs o un archivo subido al almacenamiento de la app (Vercel Blob). */
 export const esEntregable = (url: string) =>
@@ -59,6 +61,9 @@ export const TIPO_N: Record<TipoPieza, string> = {
   CARRUSEL: "Carrusel",
 };
 export const esVideo = (t: TipoPieza) => t === "VIDEO_3D" || t === "VIDEO_ATOM";
+/** Etapa cuya aprobación deja la pieza lista para la publicación automática (los tipos que no están aquí no salen solos). */
+export const ETAPA_FINAL: Partial<Record<TipoPieza, string>> = { VIDEO_3D: "video", IMAGEN: "arte", CARRUSEL: "arte" };
+export const TIPOS_AUTO = Object.keys(ETAPA_FINAL) as TipoPieza[];
 
 export const ESTADO_N: Record<Estado, string> = {
   PENDIENTE: "Pendiente",

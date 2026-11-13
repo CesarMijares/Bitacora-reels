@@ -23,7 +23,7 @@ export async function registrarAvance(u: User, x: Entrada, origen: "WEB" | "API"
   const etapas = ETAPAS[p.tipo];
   const et = etapas.find((e) => e.k === x.etapa);
   if (!et) throw new Error("Esa etapa no corresponde a este tipo de pieza.");
-  if (u.rol === "BOT" && !BOT_PUEDE.includes(et.k)) throw new Error("Claude solo puede registrar idea, guion, voz, video, texto y diseño.");
+  if (u.rol === "BOT" && !BOT_PUEDE.includes(et.k)) throw new Error("Claude solo puede registrar idea, guion, voz, video y arte final.");
 
   const pub = et.k === "publica";
   const nuevo: Estado = pub ? "LISTO" : (x.estado as Estado);

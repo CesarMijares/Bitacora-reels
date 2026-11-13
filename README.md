@@ -17,6 +17,7 @@ Stack: Next.js 15 (App Router) · TypeScript · Prisma 6 · MySQL · NextAuth v5
 | Corregir publicación (`/pieza/[id]/corregir`) | Si se pegó mal el enlace o la hora de una publicación, se corrige desde la ficha. No borra nada: agrega un registro con quién corrigió, cuándo y por qué, y la ficha muestra el enlace vigente. |
 | Editar pieza (`/pieza/[id]/editar`) | Cambia título, fecha, redes, formato, duración o láminas, serie y carpeta de Drive. Cada campo que cambia queda en `CambioPieza` con quién y cuándo. El tipo no se edita porque de él dependen las etapas, y no se puede quitar una red donde ya se publicó. |
 | Publicación (`/publicacion`) | Estado de las conexiones (Instagram y Facebook, YouTube, TikTok), lo que está en cola hoy, lo que hay que subir a mano y los últimos intentos con su error. Botones «Conectar YouTube» y «Conectar TikTok». |
+| Rendimiento (`/rendimiento`) | Vistas a 24 h por horario y por red (mediana), publicaciones medidas y tendencia. Avisa si un horario rinde menos y permite probar otro durante 2 semanas. |
 | Avisos WhatsApp (`/avisos`) | Preferencias de cada socio (todos los cambios, solo lo que le toca, pausado) y el historial de mensajes. |
 | Métricas (`/metricas`) | Horas por etapa, registros por persona, publicaciones por red y piezas por tipo, calculadas desde la bitácora. |
 
@@ -125,7 +126,21 @@ Configuración:
    - El video se sube desde el servidor (`FILE_UPLOAD`). Cuando el dominio esté verificado en «URL properties» de la app de TikTok, pon `TIKTOK_DOMINIO_VERIFICADO=1` y TikTok lo bajará de `APP_URL/api/tiktok/video/:id` (`PULL_FROM_URL`).
    - Límites que respeta la app: 6 inicios por minuto y 15 posts al día por cuenta.
 
-Pruebas de la lógica de TikTok (tokens, ficha y troceo): `npm test`.
+### Imágenes y carruseles
+
+Siguen el mismo camino que el video, con láminas: idea → textos o guion de láminas → arte final → publicación.
+
+1. **Guion**: Claude escribe `laminas.json` (`titulo`, `formato` 1080x1350 o 1080x1080 y `laminas` con `n`, `rol`, `titular` de hasta 8 palabras, `texto` de hasta 30, `cifra` y `visual`; un carrusel lleva de 5 a 10 y una imagen 1), lo sube y registra `guion EN_REVISION` con «Archivos: laminas=<url>» en la nota. La Bitácora lo valida antes de aceptarlo.
+2. **Arte final**: el motor saca un PNG por lámina (`motor/laminas/`, ver su README) y `entregar-laminas` llama a `POST /api/piezas/:id/laminas`. La ficha y «Por aprobar» muestran la galería.
+3. **Publicación**: al aprobar el arte final la pieza recibe su hora, igual que un video. Instagram: carrusel (o imagen). Facebook: publicación con fotos en la página. TikTok: modo foto, solo con el dominio verificado (`TIKTOK_DOMINIO_VERIFICADO=1` y `APP_URL`); sin eso queda a mano. YouTube no aplica. Las láminas se sirven en JPEG desde `APP_URL/api/laminas/:id/:n`, que es la dirección que leen Instagram y TikTok: verifica ese dominio en «URL properties» de la app de TikTok.
+
+### Horarios según estadísticas
+
+- `/api/publicar` mide cada publicación a las 24 h y a las 72 h (tabla `Metrica`): insights de Instagram y de los reels de Facebook, y `videos.list` de YouTube. TikTok se mide cuando la cuenta tenga el scope `video.list` (app aprobada). La respuesta trae `medidas`.
+- `/rendimiento` compara los horarios del espacio con la mediana de vistas a 24 h. Solo compara horarios con 8 publicaciones medidas o más. Si uno rinde menos del 70 % de los otros durante 3 semanas seguidas, propone probar otro durante 2 semanas; el cambio lo confirma un socio.
+- `GET /api/rendimiento` (token de Claude) devuelve la tabla y el aviso de cada espacio, para el resumen semanal.
+
+Pruebas (`npm test`): TikTok (tokens, ficha y troceo), láminas (validación de `laminas.json` y armado de Instagram y Facebook), rendimiento (mediana y regla del aviso) y horarios.
 
 ## API para Claude
 

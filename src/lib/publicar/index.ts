@@ -7,21 +7,25 @@
  *  - TikTok: publicación directa (inicia y sube el video → espera a que TikTok lo procese). Necesita la cuenta conectada
  *    y los datos de TikTok confirmados en la ficha. Sin conexión queda «lista para subir a mano», como antes.
  *  - LinkedIn: no se publica por API; la pieza queda «lista para subir a mano» y se avisa por WhatsApp.
- * Solo piezas Video 3D con el «Video final» aprobado y cuya hora de publicación (`publicarEn`) ya llegó.
+ * Imágenes y carruseles (láminas): carrusel de Instagram, publicación con fotos en la página de Facebook y modo foto
+ * de TikTok (solo con el dominio verificado). YouTube no aplica.
+ * Solo piezas Video 3D con el «Video final» aprobado, o imagen y carrusel con el «Arte final» aprobado, y cuya hora de publicación (`publicarEn`) ya llegó.
  * Una pieza aprobada sin hora recibe primero el siguiente hueco libre de su espacio.
  */
 import type { PublicacionRed, Red } from "@prisma/client";
 import { db } from "@/lib/db";
-import { esVideoSubido, redN } from "@/lib/etapas";
+import { TIPOS_AUTO, esVideoSubido, redN } from "@/lib/etapas";
+import { esDeLaminas, laminasDe, rutaLamina } from "@/lib/laminas";
 import { publicadas, redesDe, type PiezaE } from "@/lib/estado";
 import { diaLocal, horaLocal, zonaDe } from "@/lib/horarios";
 import { asignarHuecosPendientes, programable } from "@/lib/programar";
 import { registrarPublicacionAuto } from "@/lib/registrar";
 import { hashtagsDe, pageIdDe } from "@/lib/espacios";
-import { cuentasMeta, fbEstado, fbPublicar, igCrear, igEstado, igPublicar, type CuentasMeta } from "./meta";
+import { cuentasMeta, fbEstado, fbPublicar, fbPublicarLaminas, igCrear, igCrearLaminas, igEstado, igPublicar, type CuentasMeta } from "./meta";
 import { ytConectado, ytSubir } from "./youtube";
-import { esSinConexion, ttAuditada, ttConectado, ttCreador, ttDominioVerificado, ttEnlace, ttEstado, ttInicios, ttPublicar, ttRutaVideo } from "./tiktok";
-import { fichaVigente, leerFicha, postInfo, puedeIniciar, type CreadorTikTok } from "./tiktok-logica";
+import { medirPendientes, type Medicion } from "./medir";
+import { esSinConexion, ttAuditada, ttConectado, ttCreador, ttDominioVerificado, ttEnlace, ttEstado, ttInicios, ttPublicar, ttPublicarFotos, ttRutaVideo } from "./tiktok";
+import { fichaVigente, leerFicha, postInfo, postInfoFoto, puedeIniciar, type CreadorTikTok } from "./tiktok-logica";
 
 const MANUALES: Red[] = ["LINKEDIN"];
 const MAX_INTENTOS = 3;
@@ -49,18 +53,25 @@ export function textoPara(p: { titulo: string; textos: unknown }, red: Red, hash
   return { titulo: p.titulo, descripcion: txt };
 }
 
-/** URL del video final aprobado y de la portada (de la nota «Portada: …» de la entrega). */
-function archivos(p: PiezaE) {
+/**
+ * Lo que se publica: el video final aprobado y su portada (de la nota «Portada: …» de la entrega) o,
+ * en imágenes y carruseles, las láminas del arte final (`laminas`, en orden).
+ */
+function archivos(p: PiezaE): { video: string; portada: string | null; laminas: null } | { video: null; portada: null; laminas: string[] } | null {
+  if (esDeLaminas(p.tipo)) {
+    const laminas = laminasDe(p);
+    return laminas.length ? { video: null, portada: null, laminas } : null;
+  }
   const ev = [...p.eventos].reverse().find((e) => e.etapa === "video" && e.enlace && esVideoSubido(e.enlace));
   if (!ev) return null;
   const portada = [...p.eventos].reverse().map((e) => /Portada: (https:\/\/\S+\.jpg)/.exec(e.nota ?? "")?.[1]).find(Boolean) ?? null;
-  return { video: ev.enlace!, portada };
+  return { video: ev.enlace!, portada, laminas: null };
 }
 
 /** Piezas aprobadas, con el video subido y redes por publicar, ordenadas por su hora (las que no tienen hora, al final). */
 export async function piezasProgramadas(espacioId?: number) {
   const ps = await db.pieza.findMany({
-    where: { tipo: "VIDEO_3D", ...(espacioId ? { espacioId } : {}) },
+    where: { tipo: { in: TIPOS_AUTO }, ...(espacioId ? { espacioId } : {}) },
     include: { eventos: { include: { usuario: true }, orderBy: { createdAt: "asc" } }, publicaciones: true, espacio: true },
     orderBy: [{ fechaPublicacion: "asc" }, { id: "asc" }],
   });
@@ -90,7 +101,7 @@ async function fallo(piezaId: number, red: Red, e: unknown) {
   return msg;
 }
 
-export async function avanzarPublicaciones(limiteMs = 45e3): Promise<{ pasos: Paso[]; pendientes: number; esperando: Programada[]; proximas: Programada[] }> {
+export async function avanzarPublicaciones(limiteMs = 45e3): Promise<{ pasos: Paso[]; pendientes: number; esperando: Programada[]; proximas: Programada[]; medidas: Medicion[] }> {
   const t0 = Date.now();
   const pasos: Paso[] = [];
   const metas = new Map<string, CuentasMeta | string>(); // página → cuentas, o el error al leerlas
@@ -105,7 +116,10 @@ export async function avanzarPublicaciones(limiteMs = 45e3): Promise<{ pasos: Pa
   const programadas = await piezasProgramadas();
 
   for (const p of programadas.filter((x) => x.publicarEn && +x.publicarEn <= +ahora)) {
-    const { video, portada } = archivos(p)!;
+    const medios = archivos(p)!;
+    const { video, portada, laminas } = medios;
+    // Láminas en JPEG desde nuestro dominio (Instagram y TikTok no aceptan PNG); sin APP_URL, las de Blob tal cual.
+    const jpgs = laminas ? (app ? laminas.map((_, i) => rutaLamina(app, p.id, i + 1)) : laminas) : [];
     const tags = hashtagsDe(p.espacio), pageId = pageIdDe(p.espacio);
     if (!yts.has(p.espacioId)) yts.set(p.espacioId, !!(await ytConectado(p.espacioId)));
     const P = publicadas(p);
@@ -119,13 +133,19 @@ export async function avanzarPublicaciones(limiteMs = 45e3): Promise<{ pasos: Pa
         const aMano = async () => {
           if (fila) return;
           await db.publicacionRed.create({ data: { piezaId: p.id, red, estado: "MANUAL" } });
-          await registrarPublicacionAuto(p.id, red, { manual: true, enlace: video, nota: `Sube el video a ${redN(red)} con el texto de la ficha y registra el enlace.` });
+          await registrarPublicacionAuto(p.id, red, { manual: true, enlace: video ?? laminas[0], nota: `Sube ${laminas ? (laminas.length > 1 ? "las láminas" : "la imagen") : "el video"} a ${redN(red)} con el texto de la ficha y registra el enlace.` });
           anotar("MANUAL", "aviso enviado");
         };
         if (MANUALES.includes(red)) { await aMano(); continue; }
 
         if (red === "TIKTOK") {
           if (fila?.estado === "MANUAL") continue; // ya se avisó para subirlo a mano
+          // El modo foto de TikTok solo baja las imágenes de un dominio verificado: sin eso, a mano.
+          if (laminas && !(ttDominioVerificado() && app)) {
+            anotar("SIN_CONEXION", "TikTok publica fotos solo desde un dominio verificado (TIKTOK_DOMINIO_VERIFICADO=1 y APP_URL)");
+            await aMano();
+            continue;
+          }
           if (!tts.has(p.espacioId)) {
             tts.set(p.espacioId, !(await ttConectado(p.espacioId)) ? null : await ttCreador(p.espacioId).catch((e) => { if (esSinConexion(e)) return null; throw e; }));
           }
@@ -168,11 +188,16 @@ export async function avanzarPublicaciones(limiteMs = 45e3): Promise<{ pasos: Pa
             const limite = puedeIniciar(await ttInicios(p.espacioId), Date.now());
             if (!limite.ok) { anotar("EN_ESPERA", limite.motivo); continue; }
             if (!(await tomar(p.id, red, fila))) continue;
-            const caducada = fichaVigente(ficha, creador, { duracionSeg: p.duracionSeg, auditada: ttAuditada() });
+            const caducada = fichaVigente(ficha, creador, { duracionSeg: laminas ? null : p.duracionSeg, auditada: ttAuditada() });
             if (caducada) { anotar("ERROR", await fallo(p.id, red, new Error(caducada))); continue; }
+            const guardarId = (id: string) => db.publicacionRed.update({ where: { piezaId_red: { piezaId: p.id, red } }, data: { externoId: id } });
+            if (laminas) {
+              await ttPublicarFotos(p.espacioId, jpgs, postInfoFoto(ficha, creador, p.titulo, texto.descripcion), guardarId);
+              anotar("PROCESANDO", "TikTok está bajando las fotos");
+              continue;
+            }
             const pull = ttDominioVerificado() && app ? `${app}${ttRutaVideo(p.id)}` : null;
-            await ttPublicar(p.espacioId, video, postInfo(ficha, creador, texto.descripcion), pull,
-              (id) => db.publicacionRed.update({ where: { piezaId_red: { piezaId: p.id, red } }, data: { externoId: id } }));
+            await ttPublicar(p.espacioId, video, postInfo(ficha, creador, texto.descripcion), pull, guardarId);
             anotar("PROCESANDO", pull ? "TikTok está bajando el video" : "video subido a TikTok");
           } catch (e) {
             if (await sinConexion(e)) await db.publicacionRed.deleteMany({ where: { piezaId: p.id, red, estado: "PROCESANDO", externoId: null } });
@@ -182,6 +207,7 @@ export async function avanzarPublicaciones(limiteMs = 45e3): Promise<{ pasos: Pa
         }
 
         if (red === "YOUTUBE") {
+          if (laminas) continue; // YouTube no publica imágenes por API
           if (!yts.get(p.espacioId)) { anotar("SIN_CONEXION", `YouTube no está conectado en «${p.espacio.nombre}»`); continue; }
           if (fila && fila.estado !== "ERROR") continue;
           if (!(await tomar(p.id, red, fila))) continue;
@@ -201,9 +227,18 @@ export async function avanzarPublicaciones(limiteMs = 45e3): Promise<{ pasos: Pa
         if (!fila || fila.estado === "ERROR") {
           if (!(await tomar(p.id, red, fila))) continue;
           try {
-            const id = red === "INSTAGRAM" ? await igCrear(meta, video, texto.descripcion, portada) : await fbPublicar(meta, video, texto.descripcion);
+            if (laminas && red === "FACEBOOK") {
+              // Las fotos quedan publicadas al momento: no hay espera.
+              const r = await fbPublicarLaminas(meta, laminas, texto.descripcion);
+              await db.publicacionRed.update({ where: { piezaId_red: { piezaId: p.id, red } }, data: { estado: "PUBLICADO", externoId: r.id, enlace: r.enlace } });
+              await registrarPublicacionAuto(p.id, red, { enlace: r.enlace, nota: "Publicado automáticamente por la Bitácora." });
+              anotar("PUBLICADO", r.enlace);
+              continue;
+            }
+            const id = laminas ? await igCrearLaminas(meta, jpgs, texto.descripcion)
+              : red === "INSTAGRAM" ? await igCrear(meta, video, texto.descripcion, portada) : await fbPublicar(meta, video, texto.descripcion);
             await db.publicacionRed.update({ where: { piezaId_red: { piezaId: p.id, red } }, data: { externoId: id } });
-            anotar("PROCESANDO", red === "INSTAGRAM" ? "contenedor creado" : "Reel subido");
+            anotar("PROCESANDO", red === "INSTAGRAM" ? (laminas && laminas.length > 1 ? "carrusel creado" : "contenedor creado") : "Reel subido");
           } catch (e) { anotar("ERROR", await fallo(p.id, red, e)); }
           continue;
         }
@@ -214,7 +249,8 @@ export async function avanzarPublicaciones(limiteMs = 45e3): Promise<{ pasos: Pa
             const st = await igEstado(meta, fila.externoId);
             if (st.codigo === "FINISHED") {
               const r = await igPublicar(meta, fila.externoId);
-              await db.publicacionRed.update({ where: { id: fila.id }, data: { estado: "PUBLICADO", enlace: r.enlace } });
+              // Desde aquí `externoId` es el id de la publicación (ya no el del contenedor): lo usan las métricas.
+              await db.publicacionRed.update({ where: { id: fila.id }, data: { estado: "PUBLICADO", enlace: r.enlace, externoId: r.id } });
               await registrarPublicacionAuto(p.id, red, { enlace: r.enlace, nota: "Publicado automáticamente por la Bitácora." });
               anotar("PUBLICADO", r.enlace);
             } else if (st.codigo === "ERROR" || st.codigo === "EXPIRED") {
@@ -241,8 +277,10 @@ export async function avanzarPublicaciones(limiteMs = 45e3): Promise<{ pasos: Pa
     const tz = zonaDe(p.espacio);
     return { id: p.id, titulo: p.titulo, hora: horaLocal(p.publicarEn!, tz), dia: diaLocal(p.publicarEn!, tz), publicarEn: p.publicarEn!.toISOString(), zonaHoraria: tz, espacio: p.espacio.nombre };
   };
+  // Con el tiempo que quede, mide las publicaciones que cumplen 24 h o 72 h (para comparar horarios en «Rendimiento»).
+  const medidas = await medirPendientes(t0 + limiteMs).catch(() => [] as Medicion[]);
   return {
-    pasos, pendientes,
+    pasos, pendientes, medidas,
     esperando: futuras.filter((p) => +p.publicarEn! <= +ahora + ESPERA_MIN * 60e3).map(ficha),
     proximas: futuras.slice(0, 5).map(ficha),
   };

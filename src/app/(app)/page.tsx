@@ -15,7 +15,7 @@ const COLUMNAS = [
   { n: "Idea", k: ["idea"] },
   { n: "Guion", k: ["guion", "texto", "atom"] },
   { n: "Voz · Diseño", k: ["voz", "diseno"] },
-  { n: "Video final · Revisión", k: ["video", "revision"] },
+  { n: "Video final · Revisión", k: ["video", "revision", "arte"] },
   { n: "Publicación", k: ["publica"] },
 ];
 const MAX_POR_COLUMNA = 5;

@@ -1,0 +1,12 @@
+{
+  "titulo": "Ciencia 3D",
+  "formato": "1080x1350",
+  "laminas": [
+    { "n": 1, "rol": "portada", "titular": "Marte va a *perder* una luna", "texto": "Fobos se acerca un poco más cada año. Esto es lo que le espera.", "visual": "Marte de fondo con Fobos muy cerca" },
+    { "n": 2, "rol": "dato", "titular": "Metros que cae cada siglo", "texto": "Fobos gira tan cerca que la gravedad de Marte lo frena y lo atrae.", "cifra": "1,8 m", "visual": "Fobos con una flecha hacia Marte" },
+    { "n": 3, "rol": "explicacion", "titular": "Da tres vueltas al día", "texto": "Orbita a solo 6.000 kilómetros de la superficie: más cerca que cualquier otra luna de su planeta.", "cifra": "6.000 km", "visual": "Órbita baja dibujada alrededor de Marte" },
+    { "n": 4, "rol": "dato", "titular": "Años que le quedan", "texto": "En ese tiempo cruzará el límite donde la marea de Marte lo rompe.", "cifra": "50 millones", "visual": "Fobos agrietándose" },
+    { "n": 5, "rol": "explicacion", "titular": "Marte tendrá *anillos*", "texto": "Los restos quedarán en órbita y formarán un anillo que puede durar millones de años.", "visual": "Marte con un anillo fino de polvo" },
+    { "n": 6, "rol": "cierre", "titular": "Ciencia en *dos minutos*", "texto": "Fuente: NASA. Guarda este carrusel y compártelo con quien mira el cielo.", "visual": "Logo del canal sobre el fondo de estrellas" }
+  ]
+}

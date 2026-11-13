@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
-import { ESTADO_N, ETAPAS, SIN_ENLACE, TIPO_N, esVideo, redN } from "@/lib/etapas";
+import { ESTADO_N, ETAPAS, ETAPA_FINAL, SIN_ENLACE, TIPO_N, esVideo, redN } from "@/lib/etapas";
 import { actual, atrasado, estadoEtapa, estadoRed, fdia, fmt, porAprobar, pubInfo, quien, redesDe, registradoDespues } from "@/lib/estado";
 import { FormRepublicar } from "@/components/FormRepublicar";
 import { RedNombre } from "@/components/RedIcono";
@@ -16,6 +16,8 @@ import { FormHorario } from "@/components/FormHorario";
 import { cuandoTexto, diaLocal, horaLocal, horariosDe, zonaDe } from "@/lib/horarios";
 import { tzNombre } from "@/lib/estado";
 import { FormTikTok } from "@/components/FormTikTok";
+import { EntregableLaminas, GaleriaLaminas } from "@/components/Laminas";
+import { esDeLaminas, laminasDe } from "@/lib/laminas";
 import { ttAuditada, ttConectado } from "@/lib/publicar/tiktok";
 import { AVISO_SIN_AUDITORIA, leerFicha, privacidadN } from "@/lib/publicar/tiktok-logica";
 
@@ -28,18 +30,20 @@ export default async function Ficha({ params }: { params: Promise<{ id: string }
   if (!p) notFound();
   const [users, filas] = await Promise.all([db.user.findMany(), db.publicacionRed.findMany({ where: { piezaId: p.id } })]);
   // TikTok: cuenta conectada del espacio y datos confirmados en la ficha
-  const conTikTok = redesDe(p).includes("TIKTOK") && esVideo(p.tipo);
+  const conTikTok = redesDe(p).includes("TIKTOK") && (esVideo(p.tipo) || esDeLaminas(p.tipo));
   const tt = conTikTok ? await ttConectado(p.espacioId) : null;
   const fichaTt = leerFicha(p.tiktok);
   const cur = actual(p), late = atrasado(p), I = pubInfo(p), rev = porAprobar([p])[0];
   const medida = esVideo(p.tipo) ? `${p.duracionSeg} s` : p.tipo === "CARRUSEL" ? `${p.laminas} láminas` : "1 imagen";
   const etapas = ETAPAS[p.tipo];
   const hechas = etapas.filter((et) => estadoEtapa(p, et.k).s === "LISTO").length;
-  // Hora de publicación (solo Video 3D, que es lo que sale solo). Se puede cambiar mientras no haya empezado a publicarse.
+  // Hora de publicación (Video 3D, imagen y carrusel, que es lo que sale solo). Se puede cambiar mientras no haya empezado a publicarse.
   const tzEsp = zonaDe(p.espacio);
-  const conHora = p.tipo === "VIDEO_3D";
+  const etapaFinal = ETAPA_FINAL[p.tipo];
+  const conHora = !!etapaFinal;
+  const lams = esDeLaminas(p.tipo) ? laminasDe(p) : [];
   const empezo = filas.length > 0 || Object.keys(I).length > 0;
-  const aprobado = conHora && estadoEtapa(p, "video").s === "LISTO";
+  const aprobado = !!etapaFinal && estadoEtapa(p, etapaFinal).s === "LISTO";
 
   return (
     <section className="ficha">
@@ -113,7 +117,8 @@ export default async function Ficha({ params }: { params: Promise<{ id: string }
               <div className="panel-tit"><h2>{rev.et.n} por aprobar</h2><Link className="ev-link" href={`/aprobar?id=${p.id}`}>Ver en la bandeja</Link></div>
               <p className="ev-meta" style={{ marginTop: 0 }}>Enviado por {rev.envio.usuario.name}, {fmt(rev.envio.createdAt, u.zonaHoraria)}.</p>
               {rev.envio.nota && <blockquote className="detalle-nota">{rev.envio.nota}</blockquote>}
-              {rev.enlace && <div style={{ margin: "0 0 12px" }}>{esGuionJson(rev.enlace) ? <GuionPrevia url={rev.enlace} /> : <Entregable url={rev.enlace} />}</div>}
+              {esDeLaminas(p.tipo) && <div style={{ margin: "0 0 12px" }}><EntregableLaminas etapa={rev.et.k} nota={rev.envio.nota} tipo={p.tipo} /></div>}
+              {rev.enlace && !(esDeLaminas(p.tipo) && rev.et.k === "arte") && <div style={{ margin: "0 0 12px" }}>{esGuionJson(rev.enlace) ? <GuionPrevia url={rev.enlace} /> : <Entregable url={rev.enlace} />}</div>}
               {rev.envio.usuarioId === u.id
                 ? <p className="hint">Lo mandaste tú a revisión: lo aprueba otro socio.</p>
                 : <FormAprobar piezaId={p.id} etapa={rev.et.k} etapaN={rev.et.n} pideEnlace={!rev.enlace && !SIN_ENLACE.includes(rev.et.k)} />}
@@ -125,7 +130,7 @@ export default async function Ficha({ params }: { params: Promise<{ id: string }
               <h2>Hora de publicación</h2>
               <p className="horario-cuando">{p.publicarEn
                 ? <>Se publica: <b className="mono">{cuandoTexto(p.publicarEn, tzEsp)}</b></>
-                : aprobado ? "Sin hora: recibe el siguiente hueco libre en el próximo ciclo de publicación." : "Sin hora: al aprobar el video final recibe el siguiente hueco libre."}</p>
+                : aprobado ? "Sin hora: recibe el siguiente hueco libre en el próximo ciclo de publicación." : `Sin hora: al aprobar el ${esDeLaminas(p.tipo) ? "arte final" : "video final"} recibe el siguiente hueco libre.`}</p>
               {empezo
                 ? <p className="hint">La pieza ya empezó a publicarse: la hora no se puede cambiar.</p>
                 : <FormHorario key={p.publicarEn?.toISOString() ?? "sin-hora"} piezaId={p.id} horarios={horariosDe(p.espacio)} tieneHora={!!p.publicarEn} zona={tzNombre(tzEsp)}
@@ -171,23 +176,32 @@ export default async function Ficha({ params }: { params: Promise<{ id: string }
             </dl>
           </div>
 
-          {esVideo(p.tipo) && (() => {
+          {lams.length > 0 && rev?.et.k !== "arte" && (
+            <div className="panel">
+              <div className="panel-tit"><h2>Arte final</h2><span className="hint">{lams.length} lámina{lams.length > 1 ? "s" : ""}{aprobado ? " · aprobado" : ""}</span></div>
+              <GaleriaLaminas urls={lams} />
+            </div>
+          )}
+
+          {(esVideo(p.tipo) || esDeLaminas(p.tipo)) && (() => {
             // El kit manual queda de respaldo: sin cuenta conectada, si ya se avisó para subirlo a mano o si la publicación dio error.
             const filaTt = filas.find((f) => f.red === "TIKTOK");
-            const kit = redesDe(p).includes("TIKTOK") && !I.TIKTOK && estadoEtapa(p, "video").s === "LISTO" && (!tt || filaTt?.estado === "MANUAL" || filaTt?.estado === "ERROR");
-            const final = [...p.eventos].reverse().find((e) => e.etapa === "video" && e.enlace)?.enlace;
+            const kit = redesDe(p).includes("TIKTOK") && !I.TIKTOK && (esVideo(p.tipo) ? estadoEtapa(p, "video").s === "LISTO" : aprobado) && (!tt || filaTt?.estado === "MANUAL" || filaTt?.estado === "ERROR");
+            const final = esVideo(p.tipo) ? [...p.eventos].reverse().find((e) => e.etapa === "video" && e.enlace)?.enlace : lams[0];
             const t = (red: Parameters<typeof textoPara>[1]) => textoPara(p, red, hashtagsDe(p.espacio));
             return (
               <>
                 {conTikTok && tt && !I.TIKTOK && filaTt?.estado !== "MANUAL" && (
-                  <FormTikTok piezaId={p.id} duracionSeg={p.duracionSeg} guardada={fichaTt} abierta={!fichaTt}
+                  <FormTikTok piezaId={p.id} duracionSeg={esVideo(p.tipo) ? p.duracionSeg : null} fotos={!esVideo(p.tipo)} guardada={fichaTt} abierta={!fichaTt}
                     confirmada={fichaTt ? `Confirmado por ${fichaTt.aceptado.socio}, ${fmt(new Date(fichaTt.aceptado.fecha), u.zonaHoraria)}.` : null} />
                 )}
                 {kit && final && (
                   <div className="panel">
                     <h2>Kit para subir a TikTok</h2>
-                    <p className="ev-meta" style={{ marginTop: 0 }}>1. Abre el video y guárdalo en el celular. 2. Súbelo en TikTok con este texto. 3. Registra el enlace en «Registrar avance» → Publicación → TikTok.</p>
-                    <p><a className="ev-link" href={final} target="_blank" rel="noopener noreferrer">Abrir video final (MP4)</a></p>
+                    <p className="ev-meta" style={{ marginTop: 0 }}>1. {lams.length ? "Abre las láminas y guárdalas" : "Abre el video y guárdalo"} en el celular. 2. Súbelo en TikTok con este texto. 3. Registra el enlace en «Registrar avance» → Publicación → TikTok.</p>
+                    {lams.length
+                      ? <p className="kit-laminas">{lams.map((u, i) => <a key={u} className="ev-link" href={u} target="_blank" rel="noopener noreferrer">Lámina {i + 1}</a>)}</p>
+                      : <p><a className="ev-link" href={final} target="_blank" rel="noopener noreferrer">Abrir video final (MP4)</a></p>}
                     <label className="lbl" htmlFor="kit-tt">Texto para TikTok</label>
                     <textarea id="kit-tt" readOnly rows={4} defaultValue={t("TIKTOK").descripcion} style={{ width: "100%" }} />
                   </div>

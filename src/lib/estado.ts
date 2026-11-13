@@ -55,7 +55,7 @@ export function esCorreccion(p: PiezaE, ev: Evento) {
 /** ¿El enlace apunta a una publicación concreta (no al perfil ni a la página)? */
 const PERMALINK: Record<Red, RegExp> = {
   INSTAGRAM: /instagram\.com\/(reels?|p|tv)\/[\w-]+/i,
-  FACEBOOK: /(facebook\.com\/(reel\/\d+|watch\/?\?v=\d+|.+\/(videos|posts)\/[\w.-]+|share\/(r|v|p)\/)|fb\.watch\/)/i,
+  FACEBOOK: /(facebook\.com\/(reel\/\d+|watch\/?\?v=\d+|.+\/(videos|posts)\/[\w.-]+|share\/(r|v|p)\/|\d+_\d+|photo(\.php)?\/?\?fbid=\d+|permalink\.php\?story_fbid=)|fb\.watch\/)/i,
   YOUTUBE: /(youtube\.com\/(shorts\/|watch\?v=)|youtu\.be\/)[\w-]+/i,
   TIKTOK: /(tiktok\.com\/@[^/]+\/video\/\d+|vm\.tiktok\.com\/\w+)/i,
   LINKEDIN: /linkedin\.com\/(posts\/|feed\/update\/)/i,

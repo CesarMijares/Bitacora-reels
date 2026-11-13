@@ -3,6 +3,8 @@
  * Usa el token permanente de un usuario del sistema del Business Manager (META_PUBLICAR_TOKEN)
  * y la página de Facebook de cada espacio, a la que está vinculada su cuenta profesional de Instagram.
  */
+import { planFacebook, planInstagram, type Params } from "@/lib/laminas";
+
 const V = "v21.0";
 const G = `https://graph.facebook.com/${V}`;
 
@@ -51,6 +53,48 @@ export async function listarPaginas(): Promise<PaginaMeta[]> {
   return v;
 }
 
+// ---------- Métricas (insights) ----------
+export type Numeros = { vistas?: number | null; alcance?: number | null; meGusta?: number | null; comentarios?: number | null; compartidos?: number | null; guardados?: number | null };
+type Insight = { name?: string; values?: { value?: unknown }[]; total_value?: { value?: unknown } };
+const valores = (j: J) => new Map(((j.data ?? []) as Insight[]).map((d) => [String(d.name), d.total_value?.value ?? d.values?.[0]?.value]));
+const num = (v: unknown) => (typeof v === "number" ? v : null);
+const suma = (v: unknown) => (v && typeof v === "object" ? Object.values(v as Record<string, unknown>).reduce((s: number, x) => s + (typeof x === "number" ? x : 0), 0) : null);
+
+/**
+ * Insights de una publicación de Instagram. El nombre de la métrica de reproducciones depende de la versión de la API
+ * (`views` en las nuevas, `plays` en las anteriores) y las imágenes no siempre la tienen: se prueba en ese orden.
+ */
+export async function igMetricas(c: CuentasMeta, mediaId: string): Promise<Numeros> {
+  let ultimo: unknown;
+  for (const vistas of ["views", "plays", null]) {
+    try {
+      const m = valores(await graph(`/${mediaId}/insights`, { metric: ["reach", vistas, "likes", "comments", "shares", "saved"].filter(Boolean).join(","), access_token: c.pageToken }));
+      return { vistas: vistas ? num(m.get(vistas)) : null, alcance: num(m.get("reach")), meGusta: num(m.get("likes")), comentarios: num(m.get("comments")), compartidos: num(m.get("shares")), guardados: num(m.get("saved")) };
+    } catch (e) { ultimo = e; }
+  }
+  throw ultimo;
+}
+
+/** Id de la publicación de Instagram a partir de su enlace (las publicadas antes de guardar el id tienen el del contenedor). */
+export async function igMediaPorEnlace(c: CuentasMeta, enlace: string) {
+  const corto = /instagram\.com\/(?:reels?|p|tv)\/([\w-]+)/i.exec(enlace)?.[1];
+  if (!corto || !c.igId) return null;
+  const j = await graph(`/${c.igId}/media`, { fields: "id,shortcode", limit: "50", access_token: c.pageToken });
+  return ((j.data ?? []) as { id: string; shortcode?: string }[]).find((m) => m.shortcode === corto)?.id ?? null;
+}
+
+/** Insights de un reel o video de la página de Facebook (`video_insights`). */
+export async function fbMetricas(c: CuentasMeta, videoId: string): Promise<Numeros> {
+  const m = valores(await graph(`/${videoId}/video_insights`, { access_token: c.pageToken }));
+  const social = (m.get("post_video_social_actions") ?? {}) as Record<string, unknown>;
+  return {
+    vistas: num(m.get("fb_reels_total_plays")) ?? num(m.get("blue_reels_play_count")) ?? num(m.get("total_video_views")),
+    alcance: num(m.get("post_impressions_unique")) ?? num(m.get("total_video_impressions_unique")),
+    meGusta: suma(m.get("post_video_likes_by_reaction_type")) ?? suma(m.get("total_video_reactions_by_type_total")),
+    comentarios: num(social.COMMENT), compartidos: num(social.SHARE), guardados: null,
+  };
+}
+
 // ---------- Instagram ----------
 export async function igCrear(c: CuentasMeta, videoUrl: string, caption: string, portada?: string | null) {
   if (!c.igId) throw new Error("La página no tiene una cuenta profesional de Instagram vinculada.");
@@ -68,6 +112,37 @@ export async function igPublicar(c: CuentasMeta, contenedor: string) {
   const id = String((await graph(`/${c.igId}/media_publish`, { creation_id: contenedor, access_token: c.pageToken }, "POST")).id);
   const m = await graph(`/${id}`, { fields: "permalink", access_token: c.pageToken });
   return { id, enlace: String(m.permalink ?? `https://www.instagram.com/${c.ig ?? ""}`) };
+}
+
+/**
+ * Imagen o carrusel: una imagen es un contenedor con `image_url`; varias, un contenedor por imagen
+ * (`is_carousel_item`) y el contenedor `CAROUSEL` con los hijos. Devuelve el contenedor que después se publica.
+ */
+export async function igCrearLaminas(c: CuentasMeta, urls: string[], caption: string) {
+  if (!c.igId) throw new Error("La página no tiene una cuenta profesional de Instagram vinculada.");
+  const crear = async (p: Params) => String((await graph(`/${c.igId}/media`, { ...p, access_token: c.pageToken }, "POST")).id);
+  const plan = planInstagram(urls, caption);
+  if (plan.tipo === "imagen") return crear(plan.contenedor);
+  const hijos: string[] = [];
+  for (const h of plan.hijos) hijos.push(await crear(h));
+  return crear(plan.padre(hijos));
+}
+
+/** Publicación de la página con una o varias fotos. Queda publicada al momento: devuelve su id y su enlace. */
+export async function fbPublicarLaminas(c: CuentasMeta, urls: string[], texto: string) {
+  const plan = planFacebook(urls, texto);
+  let id: string;
+  if (plan.tipo === "foto") {
+    const r = await graph(`/${c.pageId}/photos`, { ...plan.foto, access_token: c.pageToken }, "POST");
+    id = String(r.post_id ?? r.id);
+  } else {
+    const fotos: string[] = [];
+    for (const f of plan.fotos) fotos.push(String((await graph(`/${c.pageId}/photos`, { ...f, access_token: c.pageToken }, "POST")).id));
+    id = String((await graph(`/${c.pageId}/feed`, { ...plan.post(fotos), access_token: c.pageToken }, "POST")).id);
+  }
+  const m = await graph(`/${id}`, { fields: "permalink_url", access_token: c.pageToken }).catch(() => ({} as J));
+  const link = typeof m.permalink_url === "string" ? m.permalink_url : "";
+  return { id, enlace: link ? (link.startsWith("http") ? link : `https://www.facebook.com${link}`) : `https://www.facebook.com/${id}` };
 }
 
 // ---------- Facebook (Reels de página: iniciar → subir por URL → terminar) ----------

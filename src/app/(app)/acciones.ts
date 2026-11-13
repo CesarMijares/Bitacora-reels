@@ -7,7 +7,7 @@ import { db } from "@/lib/db";
 import { corregirPublicacion, registrarAvance } from "@/lib/registrar";
 import { socioActual } from "@/lib/sesion";
 import { espacioActivo } from "@/lib/espacios";
-import { REDES, esVideo } from "@/lib/etapas";
+import { ETAPA_FINAL, REDES, esVideo } from "@/lib/etapas";
 import { cuandoTexto, instante, zonaDe } from "@/lib/horarios";
 import { asignarHueco, fijarHora } from "@/lib/programar";
 import { ttAuditada, ttCreador } from "@/lib/publicar/tiktok";
@@ -280,17 +280,18 @@ export async function accionTikTok(_: Res, f: FormData): Promise<Res> {
   if (!p) return { error: "La pieza no existe." };
   if (!(Array.isArray(p.redes) && p.redes.includes("TIKTOK"))) return { error: "TikTok no es una de las redes de esta pieza." };
   const si = (k: string) => f.get(k) === "on";
+  const fotos = !esVideo(p.tipo); // imagen o carrusel: en el modo foto de TikTok solo existe «Permitir comentarios»
   try {
     const creador = await ttCreador(p.espacioId);
     const r = validarFicha({
-      privacidad: String(f.get("privacidad") ?? ""), comentarios: si("comentarios"), duo: si("duo"), stitch: si("stitch"),
+      privacidad: String(f.get("privacidad") ?? ""), comentarios: si("comentarios"), duo: !fotos && si("duo"), stitch: !fotos && si("stitch"),
       comercial: si("comercial"), marcaPropia: si("marcaPropia"), marcaTerceros: si("marcaTerceros"), acepta: si("acepta"),
-    }, creador, { duracionSeg: p.duracionSeg, auditada: ttAuditada() });
+    }, creador, { duracionSeg: fotos ? null : p.duracionSeg, auditada: ttAuditada() });
     if (!r.ok) return { error: r.error };
     const tiktok: FichaTikTok = { ...r.datos, aceptado: { fecha: new Date().toISOString(), socioId: u.id, socio: u.name ?? u.email ?? "" } };
     const m = tiktok.marca;
     const resumen = [
-      privacidadN(tiktok.privacidad), `comentarios ${tiktok.comentarios ? "sí" : "no"}`, `dúos ${tiktok.duo ? "sí" : "no"}`, `stitch ${tiktok.stitch ? "sí" : "no"}`,
+      privacidadN(tiktok.privacidad), `comentarios ${tiktok.comentarios ? "sí" : "no"}`, ...(fotos ? [] : [`dúos ${tiktok.duo ? "sí" : "no"}`, `stitch ${tiktok.stitch ? "sí" : "no"}`]),
       m ? `comercial: ${[m.propia && "tu marca", m.terceros && "contenido de marca"].filter(Boolean).join(" y ")}` : "no comercial",
     ].join(" · ");
     await db.$transaction([
@@ -365,7 +366,7 @@ export async function accionHorario(_: Res, f: FormData): Promise<Res> {
   const id = Number(f.get("pieza")), que = String(f.get("que") ?? "");
   const p = await db.pieza.findUnique({ where: { id }, include: { espacio: true } });
   if (!p) return { error: "La pieza no existe." };
-  if (p.tipo !== "VIDEO_3D") return { error: "Solo los videos 3D se publican solos a una hora." };
+  if (!ETAPA_FINAL[p.tipo]) return { error: "Solo los videos 3D, las imágenes y los carruseles se publican solos a una hora." };
   const tz = zonaDe(p.espacio);
   const q = { usuarioId: u.id, ip: (await headers()).get("x-forwarded-for")?.split(",")[0] ?? null };
   try {

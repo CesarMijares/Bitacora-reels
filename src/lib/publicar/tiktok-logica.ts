@@ -193,6 +193,21 @@ export function postInfo(f: FichaTikTok, c: CreadorTikTok, titulo: string) {
   };
 }
 
+/** post_info de /v2/post/publish/content/init/ (modo foto): título corto, descripción y solo «Permitir comentarios». */
+export const TITULO_FOTO_MAX = 90;
+export const DESCRIPCION_FOTO_MAX = 4000;
+export function postInfoFoto(f: FichaTikTok, c: CreadorTikTok, titulo: string, descripcion: string) {
+  return {
+    title: [...titulo].slice(0, TITULO_FOTO_MAX).join(""),
+    description: [...descripcion].slice(0, DESCRIPCION_FOTO_MAX).join(""),
+    privacy_level: f.privacidad,
+    disable_comment: !f.comentarios || c.comentariosOff,
+    auto_add_music: true,
+    brand_organic_toggle: !!f.marca?.propia,
+    brand_content_toggle: !!f.marca?.terceros,
+  };
+}
+
 /** Texto de aceptación que TikTok exige mostrar antes de confirmar. */
 export const ENLACE_MUSICA = "https://www.tiktok.com/legal/page/global/music-usage-confirmation/en";
 export const ENLACE_MARCA = "https://www.tiktok.com/legal/page/global/bc-policy/en";

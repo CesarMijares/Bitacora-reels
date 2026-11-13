@@ -67,6 +67,17 @@ export async function ytSubir(espacioId: number, videoUrl: string, titulo: strin
   return { id: j.id, enlace: `https://youtube.com/shorts/${j.id}` };
 }
 
+/** Vistas, me gusta y comentarios de un video del canal (YouTube Data API, `videos.list` con `statistics`). */
+export async function ytVideoStats(espacioId: number, videoId: string) {
+  const token = await accessToken(espacioId);
+  const r = await fetch(`https://www.googleapis.com/youtube/v3/videos?part=statistics&id=${encodeURIComponent(videoId)}`, { headers: { Authorization: `Bearer ${token}` } });
+  const j = (await r.json()) as { items?: { statistics?: { viewCount?: string; likeCount?: string; commentCount?: string } }[]; error?: { message?: string } };
+  const st = j.items?.[0]?.statistics;
+  if (!r.ok || !st) throw new Error(`YouTube: ${j.error?.message ?? "no encontré el video"}`);
+  const n = (v?: string) => (v == null ? null : Number(v));
+  return { vistas: n(st.viewCount), meGusta: n(st.likeCount), comentarios: n(st.commentCount) };
+}
+
 /** Suscriptores, vistas y videos públicos del canal del espacio (YouTube Data API, sin Analytics). */
 export async function ytEstadisticas(espacioId: number) {
   const token = await accessToken(espacioId);

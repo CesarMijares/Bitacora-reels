@@ -7,8 +7,9 @@ import { AVISO_SIN_AUDITORIA, ENLACE_MARCA, ENLACE_MUSICA, privacidadN, privacid
  * Datos que TikTok exige que el socio elija antes de publicar: privacidad (sin valor por defecto), interacciones
  * (desmarcadas por defecto), contenido comercial y la aceptación. La cuenta y sus opciones se consultan al abrir la sección.
  */
-export function FormTikTok({ piezaId, duracionSeg, guardada, confirmada, abierta }: {
-  piezaId: number; duracionSeg: number | null; guardada: FichaTikTok | null; confirmada: string | null; abierta: boolean;
+export function FormTikTok({ piezaId, duracionSeg, guardada, confirmada, abierta, fotos = false }: {
+  /** `fotos`: imagen o carrusel (modo foto de TikTok): solo se elige «Comentarios». */
+  piezaId: number; duracionSeg: number | null; fotos?: boolean; guardada: FichaTikTok | null; confirmada: string | null; abierta: boolean;
 }) {
   const [res, action, pending] = useActionState<Res, FormData>(accionTikTok, null);
   const [abierto, setAbierto] = useState(abierta);
@@ -61,7 +62,7 @@ export function FormTikTok({ piezaId, duracionSeg, guardada, confirmada, abierta
             {largo && <p className="err" role="alert">El video dura {duracionSeg} s y esta cuenta admite hasta {c.maxSeg} s. No se puede programar en TikTok.</p>}
 
             <div className="field">
-              <label htmlFor="tt-priv">Quién puede ver el video</label>
+              <label htmlFor="tt-priv">Quién puede ver {fotos ? "la publicación" : "el video"}</label>
               <select id="tt-priv" name="privacidad" value={privacidad} onChange={(e) => setPrivacidad(e.target.value)} required>
                 <option value="" disabled>Elige una opción…</option>
                 {c.opciones.map((o) => {
@@ -76,8 +77,8 @@ export function FormTikTok({ piezaId, duracionSeg, guardada, confirmada, abierta
               <span className="lbl" id="tt-int">Permitir a otros</span>
               <div className="tt-checks" role="group" aria-labelledby="tt-int">
                 {casilla("comentarios", "Comentarios", c.comentariosOff, !!guardada?.comentarios)}
-                {casilla("duo", "Dúos", c.duoOff, !!guardada?.duo)}
-                {casilla("stitch", "Stitch", c.stitchOff, !!guardada?.stitch)}
+                {!fotos && casilla("duo", "Dúos", c.duoOff, !!guardada?.duo)}
+                {!fotos && casilla("stitch", "Stitch", c.stitchOff, !!guardada?.stitch)}
               </div>
             </div>
 
@@ -85,7 +86,7 @@ export function FormTikTok({ piezaId, duracionSeg, guardada, confirmada, abierta
               <label className="tt-check tt-inter">
                 <input type="checkbox" name="comercial" role="switch" checked={comercial} onChange={(e) => setComercial(e.target.checked)} /> Contenido comercial
               </label>
-              <span className="hint">Actívalo si el video promociona una marca, un producto o un servicio (tuyo o de un tercero).</span>
+              <span className="hint">Actívalo si la publicación promociona una marca, un producto o un servicio (tuyo o de un tercero).</span>
               {comercial && (
                 <div className="tt-checks tt-marca">
                   <label className="tt-check"><input type="checkbox" name="marcaPropia" checked={propia} onChange={(e) => setPropia(e.target.checked)} /> Tu marca</label>
@@ -94,7 +95,7 @@ export function FormTikTok({ piezaId, duracionSeg, guardada, confirmada, abierta
                   <span className="hint">Promocionas otra marca o a un tercero. No puede ser privado.</span>
                   {faltaMarca && <span className="err">Marca al menos una: «Tu marca» o «Contenido de marca».</span>}
                   {marcaPrivada && <span className="err">El contenido de marca no puede ser privado: cambia la privacidad.</span>}
-                  {etiqueta && <span className="hint">El video llevará la etiqueta «{etiqueta}».</span>}
+                  {etiqueta && <span className="hint">{fotos ? "La publicación" : "El video"} llevará la etiqueta «{etiqueta}».</span>}
                 </div>
               )}
             </div>

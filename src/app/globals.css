@@ -845,3 +845,25 @@ th{background:#0A0F1B}
 .tt-aviso{color:var(--st-rev)}
 .tt-acepta{margin-bottom:14px}
 .pub-cola a.tag{flex:none;overflow:visible;color:var(--st-rech)}
+
+/* ---------- Láminas: galería del arte final y guion de láminas ---------- */
+.laminas{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:8px;overscroll-behavior-x:contain}
+.laminas figure{flex:0 0 min(78%,300px);margin:0;scroll-snap-align:start;display:flex;flex-direction:column;gap:4px}
+.laminas figure:only-child{flex-basis:min(100%,360px)}
+.laminas img{display:block;width:100%;height:auto;border-radius:10px;border:1px solid var(--line);background:#000}
+.laminas figcaption{font-size:11.5px;color:var(--ink-2);text-align:center}
+.lam-guion li p{margin:2px 0}
+.lam-cifra{margin-left:8px;color:var(--ambar);font-weight:600}
+.kit-laminas{display:flex;flex-wrap:wrap;gap:6px 14px}
+
+/* ---------- Rendimiento ---------- */
+.rend{display:flex;flex-direction:column;gap:16px}
+.rend-aviso{border-color:color-mix(in srgb,var(--ambar) 50%,transparent);background:var(--tint-rev)}
+.rend-aviso h2{margin:0 0 6px}
+.rend-form{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:12px}
+.rend-comp{margin:12px 0 6px}
+.rend-comp small{display:block;font-size:11.5px;color:var(--ink-2)}
+.rend td small{color:var(--ink-2);font-weight:400}
+.rend-viejo{opacity:.6}
+.tabla-scroll{overflow-x:auto}
+.rend-comp{grid-template-columns:repeat(3,minmax(0,1fr))}

@@ -7,6 +7,8 @@ import { Entregable, RedesChips, cls } from "@/components/ui";
 import { FormAprobar, FormAprobarIdeas } from "@/components/FormAprobar";
 import { Carrusel } from "@/components/Carrusel";
 import { GuionPrevia, esGuionJson } from "@/components/GuionPrevia";
+import { EntregableLaminas } from "@/components/Laminas";
+import { esDeLaminas } from "@/lib/laminas";
 
 export const dynamic = "force-dynamic";
 
@@ -88,7 +90,8 @@ export default async function PorAprobar({ searchParams }: { searchParams: Promi
                 <div className="panel detalle-entregable">
                   <span className="mono-lbl">Entregable</span>
                   {sel.envio.nota && <blockquote className="detalle-nota">{sel.envio.nota}</blockquote>}
-                  {sel.enlace
+                  {esDeLaminas(sel.p.tipo) && <EntregableLaminas etapa={sel.et.k} nota={sel.envio.nota} tipo={sel.p.tipo} />}
+                  {esDeLaminas(sel.p.tipo) && sel.et.k === "arte" ? null : sel.enlace
                     ? (esGuionJson(sel.enlace) ? <GuionPrevia url={sel.enlace} /> : <Entregable url={sel.enlace} />)
                     : <p className="hint">{sel.et.k === "idea" ? "Las ideas se aprueban por su título y su nota." : "Todavía no tiene enlace: agrégalo al aprobar."}</p>}
                 </div>

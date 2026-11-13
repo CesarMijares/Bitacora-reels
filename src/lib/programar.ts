@@ -8,10 +8,16 @@ import { db } from "./db";
 import { estadoEtapa, publicadas, redesDe, type PiezaE } from "./estado";
 import { notaPublica, siguienteHueco, zonaDe } from "./horarios";
 import { botUser } from "./socios";
+import { ETAPA_FINAL, TIPOS_AUTO } from "./etapas";
 
-/** Pieza que la publicación automática saca sola: Video 3D con el «Video final» aprobado y redes por publicar. */
-export const programable = (p: PiezaE) =>
-  p.tipo === "VIDEO_3D" && estadoEtapa(p, "video").s === "LISTO" && Object.keys(publicadas(p)).length < redesDe(p).length;
+/**
+ * Pieza que la publicación automática saca sola: Video 3D con el «Video final» aprobado, o imagen o carrusel
+ * con el «Arte final» aprobado, y con redes por publicar.
+ */
+export const programable = (p: PiezaE) => {
+  const final = ETAPA_FINAL[p.tipo];
+  return !!final && estadoEtapa(p, final).s === "LISTO" && Object.keys(publicadas(p)).length < redesDe(p).length;
+};
 
 const cargar = (id: number) =>
   db.pieza.findUnique({
@@ -94,7 +100,7 @@ export async function fijarHora(piezaId: number, cuando: Date | null, q: Quien) 
  */
 export async function asignarHuecosPendientes(espacioId?: number) {
   const ps = await db.pieza.findMany({
-    where: { tipo: "VIDEO_3D", publicarEn: null, ...(espacioId ? { espacioId } : {}) },
+    where: { tipo: { in: TIPOS_AUTO }, publicarEn: null, ...(espacioId ? { espacioId } : {}) },
     include: { eventos: { include: { usuario: true }, orderBy: { createdAt: "asc" } } },
     orderBy: [{ fechaPublicacion: "asc" }, { id: "asc" }],
   });

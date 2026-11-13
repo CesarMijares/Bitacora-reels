@@ -10,6 +10,7 @@ const MOTIVOS: Record<string, string[]> = {
   voz: ["Pronunciación", "Ritmo", "Volumen", "Cambiar tono"],
   video: ["Subtítulos", "Sincronía con la voz", "Encuadre", "Muy largo"],
   diseno: ["Texto ilegible", "Colores", "Cifra dudosa", "Composición"],
+  arte: ["Texto ilegible", "Cifra dudosa", "Colores", "Orden de las láminas"],
 };
 const GENERICOS = ["Gancho débil", "Cifra dudosa", "Muy largo", "Cambiar tono", "Otro tema"];
 

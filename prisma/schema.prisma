@@ -109,6 +109,8 @@ model Espacio {
   checklist   Json? // revisión de contenido auténtico: { clave: true }
   horarios    Json // horarios de publicación del día, "HH:MM" en la zona del espacio: ["12:30","18:30","21:00"]
   zonaHoraria String   @default("America/Guayaquil") @db.VarChar(60)
+  // Prueba de horario en curso: { flojo, propuesto, inicio, fin, socio, socioId, caida } (ver src/lib/rendimiento.ts)
+  pruebaHorario Json?
   activo      Boolean  @default(true)
   createdAt   DateTime @default(now()) @db.DateTime(3)
 
@@ -142,6 +144,7 @@ model Pieza {
   eventos        Evento[]
   cambios        CambioPieza[]
   publicaciones  PublicacionRed[]
+  metricas       Metrica[]
   virales        Viral[]
 
   @@unique([espacioId, publicarEn]) // un horario, una pieza por espacio
@@ -232,6 +235,28 @@ model PublicacionRed {
   updatedAt DateTime  @updatedAt @db.DateTime(3)
 
   @@unique([piezaId, red])
+}
+
+// Rendimiento de cada publicación a las 24 h y a las 72 h (la mide `/api/publicar`). Sirve para comparar horarios.
+model Metrica {
+  id          Int      @id @default(autoincrement())
+  piezaId     Int
+  pieza       Pieza    @relation(fields: [piezaId], references: [id])
+  red         Red
+  horario     String   @db.VarChar(5) // horario del espacio en que salió ("18:30", en la zona del espacio)
+  publicadoEn DateTime @db.DateTime(3) // hora real en que salió en la red
+  corte       Int // 24 o 72: a cuántas horas corresponde la medición
+  horas       Float // horas reales desde la publicación hasta la medición
+  vistas      Int? // vistas o reproducciones (null: la red no dio el dato)
+  alcance     Int?
+  meGusta     Int?
+  comentarios Int?
+  compartidos Int?
+  guardados   Int?
+  createdAt   DateTime @default(now()) @db.DateTime(3)
+
+  @@unique([piezaId, red, corte])
+  @@index([createdAt])
 }
 
 // Credenciales que la app obtiene sola (el permiso de YouTube del canal; los tokens de TikTok, cifrados).
