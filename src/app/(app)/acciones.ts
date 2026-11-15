@@ -8,7 +8,7 @@ import { corregirPublicacion, registrarAvance } from "@/lib/registrar";
 import { socioActual } from "@/lib/sesion";
 import { espacioActivo } from "@/lib/espacios";
 import { ETAPA_FINAL, REDES, esVideo } from "@/lib/etapas";
-import { cuandoTexto, instante, zonaDe } from "@/lib/horarios";
+import { cuandoTexto, esHorarioDelEspacio, horariosDe, instante, siguienteHorario, zonaDe } from "@/lib/horarios";
 import { asignarHueco, fijarHora } from "@/lib/programar";
 import { ttAuditada, ttCreador } from "@/lib/publicar/tiktok";
 import { privacidadN, validarFicha, type CreadorTikTok, type FichaTikTok } from "@/lib/publicar/tiktok-logica";
@@ -381,10 +381,16 @@ export async function accionHorario(_: Res, f: FormData): Promise<Res> {
       ok = `Se publica: ${cuandoTexto(cuando, tz)}.`;
     } else {
       const elegido = String(f.get("horario") ?? "");
-      const cuando = instante(String(f.get("dia") ?? ""), elegido === "otra" ? String(f.get("otra") ?? "") : elegido, tz);
+      const hora = elegido === "otra" ? String(f.get("otra") ?? "") : elegido;
+      const cuando = instante(String(f.get("dia") ?? ""), hora, tz);
       if (!cuando) return { error: "Elige el día y el horario." };
+      // Fuera de los horarios del espacio la publicación automática no corre: hay que confirmarlo en el formulario.
+      const fuera = !esHorarioDelEspacio(p.espacio, hora);
+      if (fuera && f.get("fuera") !== "1")
+        return { error: `A las ${hora} no corre la publicación automática (horarios del espacio: ${horariosDe(p.espacio).join(", ")}). Elige uno de ellos o confirma que la publicas a mano.` };
       await fijarHora(id, cuando, q);
       ok = `Se publica: ${cuandoTexto(cuando, tz)}.`;
+      if (fuera) ok += ` Ojo: a esa hora no corre la publicación automática; si no la publicas a mano, saldrá sola el ${cuandoTexto(siguienteHorario(p.espacio, cuando), tz)}.`;
     }
     revalidatePath("/", "layout");
     return { ok };

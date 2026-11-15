@@ -6,7 +6,7 @@
 import { Prisma, type Origen } from "@prisma/client";
 import { db } from "./db";
 import { estadoEtapa, publicadas, redesDe, type PiezaE } from "./estado";
-import { notaPublica, siguienteHueco, zonaDe } from "./horarios";
+import { cuandoTexto, notaPublica, siguienteHueco, zonaDe } from "./horarios";
 import { botUser } from "./socios";
 import { ETAPA_FINAL, TIPOS_AUTO } from "./etapas";
 
@@ -109,5 +109,47 @@ export async function asignarHuecosPendientes(espacioId?: number) {
   const bot = await botUser();
   let n = 0;
   for (const p of sinHora) if (await asignarHueco(p.id, { usuarioId: bot.id, origen: "API" })) n++;
+  return n;
+}
+
+/**
+ * Libera el hueco: si la pieza quedó publicada en todas sus redes antes de su hora (por ejemplo, a mano), se le
+ * quita `publicarEn` para que ese horario vuelva a estar libre para otra pieza. Queda en la bitácora.
+ * Devuelve la hora liberada, o null si no había nada que liberar.
+ */
+export async function liberarHuecoSiPublicada(piezaId: number, q: Quien, ahora = new Date()): Promise<Date | null> {
+  const p = await cargar(piezaId);
+  if (!p?.publicarEn || +p.publicarEn <= +ahora) return null;
+  const redes = redesDe(p);
+  if (!redes.length || Object.keys(publicadas(p)).length < redes.length) return null;
+  const hora = p.publicarEn;
+  const s = estadoEtapa(p, "publica").s;
+  const [r] = await db.$transaction([
+    // Solo si la hora sigue siendo la misma (otro proceso pudo cambiarla entre la lectura y aquí).
+    db.pieza.updateMany({ where: { id: p.id, publicarEn: hora }, data: { publicarEn: null } }),
+    db.evento.create({
+      data: {
+        piezaId: p.id, etapa: "publica", usuarioId: q.usuarioId, estadoAnterior: s, estadoNuevo: s, origen: q.origen ?? "WEB", ip: q.ip ?? null,
+        nota: `Ya está publicada en todas sus redes: se liberó su horario del ${cuandoTexto(hora, zonaDe(p.espacio))} para otra pieza.`,
+      },
+    }),
+  ]);
+  return r.count ? hora : null;
+}
+
+/**
+ * Barrido de seguridad (lo llama `/api/publicar`): libera la hora de las piezas que ya se publicaron en todas
+ * sus redes antes de su hora, por si se registraron por un camino que no la liberó.
+ */
+export async function liberarHuecosPublicados(ahora = new Date()) {
+  const ps = await db.pieza.findMany({
+    where: { tipo: { in: TIPOS_AUTO }, publicarEn: { gt: ahora } },
+    include: { eventos: { include: { usuario: true }, orderBy: { createdAt: "asc" } } },
+  });
+  const listas = ps.filter((p) => redesDe(p).length && Object.keys(publicadas(p)).length >= redesDe(p).length);
+  if (!listas.length) return 0;
+  const bot = await botUser();
+  let n = 0;
+  for (const p of listas) if (await liberarHuecoSiPublicada(p.id, { usuarioId: bot.id, origen: "API" }, ahora)) n++;
   return n;
 }

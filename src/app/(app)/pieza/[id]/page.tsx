@@ -13,7 +13,7 @@ import { GuionPrevia, esGuionJson } from "@/components/GuionPrevia";
 import { textoPara } from "@/lib/publicar";
 import { hashtagsDe } from "@/lib/espacios";
 import { FormHorario } from "@/components/FormHorario";
-import { cuandoTexto, diaLocal, horaLocal, horariosDe, zonaDe } from "@/lib/horarios";
+import { cuandoTexto, diaLocal, esHorarioDelEspacio, horaLocal, horariosDe, siguienteHorario, zonaDe } from "@/lib/horarios";
 import { tzNombre } from "@/lib/estado";
 import { FormTikTok } from "@/components/FormTikTok";
 import { EntregableLaminas, GaleriaLaminas } from "@/components/Laminas";
@@ -129,11 +129,15 @@ export default async function Ficha({ params }: { params: Promise<{ id: string }
             <div className="panel" id="hora">
               <h2>Hora de publicación</h2>
               <p className="horario-cuando">{p.publicarEn
-                ? <>Se publica: <b className="mono">{cuandoTexto(p.publicarEn, tzEsp)}</b></>
+                ? <>Se publica: <b className="mono">{cuandoTexto(p.publicarEn, tzEsp)}</b>
+                    {!esHorarioDelEspacio(p.espacio, horaLocal(p.publicarEn, tzEsp)) && (
+                      <span className="horario-aviso">Esa hora no es de los horarios del espacio y a esa hora no corre la publicación automática: si no la publicas a mano, sale sola el <b className="mono">{cuandoTexto(siguienteHorario(p.espacio, p.publicarEn), tzEsp)}</b>.</span>
+                    )}</>
                 : aprobado ? "Sin hora: recibe el siguiente hueco libre en el próximo ciclo de publicación." : `Sin hora: al aprobar el ${esDeLaminas(p.tipo) ? "arte final" : "video final"} recibe el siguiente hueco libre.`}</p>
               {empezo
                 ? <p className="hint">La pieza ya empezó a publicarse: la hora no se puede cambiar.</p>
                 : <FormHorario key={p.publicarEn?.toISOString() ?? "sin-hora"} piezaId={p.id} horarios={horariosDe(p.espacio)} tieneHora={!!p.publicarEn} zona={tzNombre(tzEsp)}
+                    hoy={diaLocal(new Date(), tzEsp)} ahora={horaLocal(new Date(), tzEsp)}
                     dia={p.publicarEn ? diaLocal(p.publicarEn, tzEsp) : p.fechaPublicacion.toISOString().slice(0, 10)}
                     hora={p.publicarEn ? horaLocal(p.publicarEn, tzEsp) : ""} />}
             </div>

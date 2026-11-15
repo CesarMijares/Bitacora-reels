@@ -4,8 +4,8 @@ import { BOT_PUEDE, ESTADO_N, ETAPAS, SIN_ENLACE, TIPO_N, esEntregable, redN } f
 import { cuandoPub, esCorreccion, estadoEtapa, fmt, localAUtc, miembros, nombreGrupo, pubInfo, publicadas, redesDe, type PiezaE } from "./estado";
 import { enviarWhatsApp } from "./whatsapp";
 import { botUser } from "./socios";
-import { notaPublica, zonaDe } from "./horarios";
-import { asignarHueco, programable } from "./programar";
+import { cuandoTexto, notaPublica, zonaDe } from "./horarios";
+import { asignarHueco, liberarHuecoSiPublicada, programable } from "./programar";
 
 export type Entrada = {
   piezaId: number; etapa: string; estado?: Estado; red?: Red | null; enlace?: string; nota?: string;
@@ -72,11 +72,21 @@ export async function registrarAvance(u: User, x: Entrada, origen: "WEB" | "API"
       publica = ` ${notaPublica(cuando, zonaDe(esp ?? {}))}.`;
     }
   }
+  // Publicada en todas sus redes antes de su hora: el horario vuelve a quedar libre (queda en la bitácora).
+  let liberada = "";
+  if (pub) {
+    const hora = await liberarHuecoSiPublicada(p.id, { usuarioId: u.id, origen, ip }).catch(() => null);
+    if (hora) {
+      despues = (await cargar(p.id))!;
+      const esp = await db.espacio.findUnique({ where: { id: p.espacioId } });
+      liberada = ` Ya está en todas sus redes: se liberó su horario del ${cuandoTexto(hora, zonaDe(esp ?? {}))}.`;
+    }
+  }
   const avisos = opc.avisar === false ? 0 : await notificar(despues, ev.id);
   const sig = nuevo === "LISTO" && !pub ? etapas[etapas.indexOf(et) + 1] : undefined;
   const users = await db.user.findMany();
   const base = pub
-    ? `Publicado en ${redN(x.red!)}: ${Object.keys(publicadas(despues)).length} de ${redesDe(p).length} redes.`
+    ? `Publicado en ${redN(x.red!)}: ${Object.keys(publicadas(despues)).length} de ${redesDe(p).length} redes.${liberada}`
     : `Registrado: ${et.n} → ${ESTADO_N[nuevo]}.${sig ? ` Sigue ${sig.n}: ${nombreGrupo(sig.grupo, users)}.` : ""}${publica}`;
   return { mensaje: `${base} WhatsApp a ${avisos} socio${avisos === 1 ? "" : "s"}.`, eventoId: ev.id };
 }

@@ -18,7 +18,7 @@ import { TIPOS_AUTO, esVideoSubido, redN } from "@/lib/etapas";
 import { esDeLaminas, laminasDe, rutaLamina } from "@/lib/laminas";
 import { publicadas, redesDe, type PiezaE } from "@/lib/estado";
 import { diaLocal, horaLocal, zonaDe } from "@/lib/horarios";
-import { asignarHuecosPendientes, programable } from "@/lib/programar";
+import { asignarHuecosPendientes, liberarHuecosPublicados, programable } from "@/lib/programar";
 import { registrarPublicacionAuto } from "@/lib/registrar";
 import { hashtagsDe, pageIdDe } from "@/lib/espacios";
 import { cuentasMeta, fbEstado, fbPublicar, fbPublicarLaminas, igCrear, igCrearLaminas, igEstado, igPublicar, type CuentasMeta } from "./meta";
@@ -111,6 +111,7 @@ export async function avanzarPublicaciones(limiteMs = 45e3): Promise<{ pasos: Pa
   const app = process.env.APP_URL || (previewHost ? `https://${previewHost}` : "");
 
   // Una pieza aprobada sin hora recibe primero su hueco (queda al menos 15 minutos en el futuro: no sale en esta llamada).
+  await liberarHuecosPublicados().catch(() => 0);
   await asignarHuecosPendientes().catch(() => 0);
   const ahora = new Date();
   const programadas = await piezasProgramadas();

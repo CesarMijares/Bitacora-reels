@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { cuandoTexto, horariosDe, notaPublica, ordenarHorarios, siguienteHueco } from "./horarios";
+import { cuandoTexto, esHorarioDelEspacio, horariosDe, notaPublica, ordenarHorarios, siguienteHorario, siguienteHueco } from "./horarios";
 
 // Ecuador es UTC-5 todo el año: 12:30 → 17:30Z, 18:30 → 23:30Z, 21:00 → 02:00Z del día siguiente.
 const ESPACIO = { horarios: ["12:30", "18:30", "21:00"], zonaHoraria: "America/Guayaquil" };
@@ -78,4 +78,18 @@ test("textos: «jue 12 nov · 18:30» y la nota de la bitácora", () => {
   assert.equal(cuandoTexto(d, "America/Guayaquil"), "jue 12 nov · 18:30");
   assert.equal(notaPublica(d, "America/Guayaquil"), "Se publica el jue 12 nov a las 18:30");
   assert.equal(cuandoTexto(utc("2026-11-13T02:00"), "America/Guayaquil"), "jue 12 nov · 21:00");
+});
+
+test("solo los horarios del espacio cuentan como horarios de publicación automática", () => {
+  assert.equal(esHorarioDelEspacio(ESPACIO, "18:30"), true);
+  assert.equal(esHorarioDelEspacio(ESPACIO, "22:00"), false);
+});
+
+test("una hora fuera de horario sale en el siguiente horario del espacio (al día siguiente si ya pasaron todos)", () => {
+  // sáb 14 nov 22:00 de Ecuador = dom 15 nov 03:00Z → dom 15 nov 12:30 de Ecuador
+  assert.equal(iso(siguienteHorario(ESPACIO, utc("2026-11-15T03:00"))), "2026-11-15T17:30");
+  // 15:00 de Ecuador → 18:30 del mismo día
+  assert.equal(iso(siguienteHorario(ESPACIO, utc("2026-11-14T20:00"))), "2026-11-14T23:30");
+  // justo en un horario → ese mismo horario
+  assert.equal(iso(siguienteHorario(ESPACIO, utc("2026-11-14T23:30"))), "2026-11-14T23:30");
 });

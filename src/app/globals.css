@@ -914,3 +914,9 @@ th{background:#0A0F1B}
 .rend-viejo{opacity:.6}
 .tabla-scroll{overflow-x:auto}
 .rend-comp{grid-template-columns:repeat(3,minmax(0,1fr))}
+
+/* Hora fuera de los horarios del espacio */
+.horario-aviso{display:block;margin-top:8px;padding:10px 12px;border-radius:8px;background:var(--tint-rev);color:var(--st-rev);font-size:13px;line-height:1.45}
+.horario-fuera{margin-top:12px;padding:12px 14px;border-radius:10px;border:1px solid color-mix(in srgb,var(--st-rev) 45%,transparent);background:var(--tint-rev)}
+.horario-fuera p{margin:0;font-size:14px;line-height:1.5}
+.horario-fuera b{color:var(--st-rev)}

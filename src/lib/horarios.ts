@@ -80,3 +80,22 @@ export const ZONAS: [string, string][] = [
   ["America/Argentina/Buenos_Aires", "Argentina"], ["America/New_York", "Estados Unidos (este)"], ["America/Los_Angeles", "Estados Unidos (Pacífico)"],
   ["Europe/Madrid", "España"], ["UTC", "UTC"],
 ];
+
+/** ¿Esa hora («HH:MM») es uno de los horarios del espacio? Solo en esos horarios corre la publicación automática. */
+export const esHorarioDelEspacio = (e: Pick<EspacioHorario, "horarios">, hora: string) => horariosDe(e).includes(hora);
+
+/**
+ * Primer horario del espacio igual o posterior a `desde` (sin mirar si está ocupado): es cuando la publicación
+ * automática pasaría a sacar una pieza que tiene una hora fuera de los horarios del espacio.
+ */
+export function siguienteHorario(e: EspacioHorario, desde: Date): Date {
+  const tz = zonaDe(e), horas = horariosDe(e);
+  let dia = diaLocal(desde, tz);
+  for (let i = 0; i < 3; i++, dia = sumarDia(dia)) {
+    for (const h of horas) {
+      const t = instante(dia, h, tz);
+      if (t && +t >= +desde) return t;
+    }
+  }
+  return desde;
+}
