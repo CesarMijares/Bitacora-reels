@@ -137,6 +137,12 @@ model Pieza {
   publicarEn       DateTime? @db.DateTime(3) // día y hora exactos de publicación (UTC)
   // Datos de TikTok confirmados por un socio (ver FichaSchema en src/lib/publicar/tiktok-logica.ts). Sin ellos TikTok no se publica.
   tiktok           Json?
+  // Producción automática (voz al aprobar el guion y trabajador de render en la laptop; ver src/lib/render-cola.ts)
+  escena           String?   @db.VarChar(500) // scene_body.html a medida que subió Claude; sin ella el trabajador usa la plantilla
+  escenaEn         DateTime? @db.DateTime(3)
+  vozPedida        DateTime? @db.DateTime(3) // candado: evita pedir dos veces la misma voz a ElevenLabs
+  renderTomado     DateTime? @db.DateTime(3) // candado del trabajador de render
+  render           Json? // { equipo, error, errorEn, vozError, vozErrorEn }
   espacioId        Int       @default(1)
   espacio          Espacio   @relation(fields: [espacioId], references: [id])
   creadoPorId      String

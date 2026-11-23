@@ -7,7 +7,7 @@ const Body = z.union([
   z.object({
     destino: z.literal("pieza").optional(),
     piezaId: z.number().int(),
-    archivo: z.string().regex(/^[a-z0-9_-]{1,60}\.(mp4|jpg|png|srt|json|md|txt)$/i, "Nombre de archivo no válido."),
+    archivo: z.string().regex(/^[a-z0-9_-]{1,60}\.(mp4|jpg|png|srt|json|md|txt|html)$/i, "Nombre de archivo no válido."),
   }),
   // Versión nueva del motor de reels 3D: la producción diaria baja siempre el .zip más reciente de «motor/».
   z.object({
@@ -16,7 +16,7 @@ const Body = z.union([
   }),
 ]);
 
-const TIPOS: Record<string, string> = { mp4: "video/mp4", jpg: "image/jpeg", png: "image/png", srt: "text/plain", json: "application/json", md: "text/markdown", txt: "text/plain" };
+const TIPOS: Record<string, string> = { mp4: "video/mp4", jpg: "image/jpeg", png: "image/png", srt: "text/plain", json: "application/json", md: "text/markdown", txt: "text/plain", html: "text/html" };
 
 /**
  * Da a Claude un permiso de subida de una hora para un archivo de la pieza (video final, portada…).

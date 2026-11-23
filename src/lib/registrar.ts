@@ -1,4 +1,5 @@
 import type { Estado, Red, User } from "@prisma/client";
+import { after } from "next/server";
 import { db } from "./db";
 import { BOT_PUEDE, ESTADO_N, ETAPAS, SIN_ENLACE, TIPO_N, esEntregable, redN } from "./etapas";
 import { cuandoPub, esCorreccion, estadoEtapa, fmt, localAUtc, miembros, nombreGrupo, pubInfo, publicadas, redesDe, type PiezaE } from "./estado";
@@ -82,13 +83,32 @@ export async function registrarAvance(u: User, x: Entrada, origen: "WEB" | "API"
       liberada = ` Ya está en todas sus redes: se liberó su horario del ${cuandoTexto(hora, zonaDe(esp ?? {}))}.`;
     }
   }
+  // Guion de Video 3D aprobado: la voz se pide a ElevenLabs enseguida, en segundo plano (no hace esperar al socio).
+  let voz = "";
+  if (et.k === "guion" && nuevo === "LISTO" && p.tipo === "VIDEO_3D") {
+    programarVoz(p.id);
+    voz = " La voz de ElevenLabs se está generando.";
+  }
   const avisos = opc.avisar === false ? 0 : await notificar(despues, ev.id);
   const sig = nuevo === "LISTO" && !pub ? etapas[etapas.indexOf(et) + 1] : undefined;
   const users = await db.user.findMany();
   const base = pub
     ? `Publicado en ${redN(x.red!)}: ${Object.keys(publicadas(despues)).length} de ${redesDe(p).length} redes.${liberada}`
-    : `Registrado: ${et.n} → ${ESTADO_N[nuevo]}.${sig ? ` Sigue ${sig.n}: ${nombreGrupo(sig.grupo, users)}.` : ""}${publica}`;
+    : `Registrado: ${et.n} → ${ESTADO_N[nuevo]}.${sig ? ` Sigue ${sig.n}: ${nombreGrupo(sig.grupo, users)}.` : ""}${publica}${voz}`;
   return { mensaje: `${base} WhatsApp a ${avisos} socio${avisos === 1 ? "" : "s"}.`, eventoId: ev.id };
+}
+
+/** Pide la voz después de responder (`after`); fuera de una petición (scripts, pruebas) la lanza sin esperar. */
+function programarVoz(piezaId: number) {
+  const tarea = () =>
+    import("./voz")
+      .then((m) => m.producirVoz(piezaId))
+      .catch((e) => console.error(`Voz automática de la pieza ${piezaId}:`, (e as Error).message));
+  try {
+    after(tarea);
+  } catch {
+    void tarea();
+  }
 }
 
 /**

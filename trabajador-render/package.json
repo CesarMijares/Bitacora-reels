@@ -1,0 +1,16 @@
+{
+  "name": "trabajador-render",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Trabajador de render de la Bitácora Reels 3D: voz de ElevenLabs + motor 3D en la laptop",
+  "type": "module",
+  "scripts": {
+    "start": "node trabajador.mjs",
+    "una-vez": "node trabajador.mjs --una-vez",
+    "cola": "node trabajador.mjs --cola",
+    "postinstall": "playwright install chromium"
+  },
+  "dependencies": {
+    "playwright": "1.48.2"
+  }
+}

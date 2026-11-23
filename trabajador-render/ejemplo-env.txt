@@ -1,0 +1,11 @@
+# Copia este archivo como .env y completa el token (el CLAUDE_API_TOKEN de Vercel). No lo subas a GitHub.
+BITACORA_URL=https://bitacora-reels-git-mvp-cesars-projects-317f968a.vercel.app
+BITACORA_TOKEN=
+# Nombre de este equipo en la bitácora
+EQUIPO=laptop-cesar
+# Voces de ElevenLabs por vuelta (cada voz gasta crédito)
+MAX_VOCES=3
+# Segmentos de 10 s que se renderizan a la vez (2 o 3 en una laptop de 8 núcleos; súbelo si va holgada)
+RENDER_HILOS=2
+# 1 = probar con la tarjeta gráfica (más rápido si funciona; si salen cuadros negros, vuelve a 0)
+RENDER_GPU=0

@@ -20,6 +20,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     espacio: { id: e.id, slug: e.slug, nombre: e.nombre, nicho: e.nicho, publico: e.publico, promesa: e.promesa, idioma: e.idioma, tono: e.tono,
       estilo: e.estilo, musica: e.musica, formatos: e.formatos, fuentes: e.fuentes, hashtags: e.hashtags, vozPropia: !!e.voz },
     formato: p.formato, duracionSeg: p.duracionSeg, laminas: p.laminas, serie: p.serie, parte: p.parte, carpetaDrive: p.carpetaDrive, redes: redesDe(p),
+    // Escena 3D a medida (si Claude la subió); sin ella el trabajador de render usa la plantilla.
+    escena: p.escena, escenaEn: p.escenaEn?.toISOString() ?? null,
     etapaActual: cur ? { clave: cur.et.k, nombre: cur.et.n, estado: cur.s, estadoNombre: ESTADO_N[cur.s] } : null,
     etapas: ETAPAS[p.tipo].map((e) => {
       const ultimoEnlace = [...p.eventos].reverse().find((x) => x.etapa === e.k && x.enlace)?.enlace ?? null;

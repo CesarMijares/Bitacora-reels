@@ -20,6 +20,7 @@ import { EntregableLaminas, GaleriaLaminas } from "@/components/Laminas";
 import { esDeLaminas, laminasDe } from "@/lib/laminas";
 import { ttAuditada, ttConectado } from "@/lib/publicar/tiktok";
 import { AVISO_SIN_AUDITORIA, leerFicha, privacidadN } from "@/lib/publicar/tiktok-logica";
+import { estaTomado, queFalta } from "@/lib/render-cola";
 
 export const dynamic = "force-dynamic";
 
@@ -44,6 +45,14 @@ export default async function Ficha({ params }: { params: Promise<{ id: string }
   const lams = esDeLaminas(p.tipo) ? laminasDe(p) : [];
   const empezo = filas.length > 0 || Object.keys(I).length > 0;
   const aprobado = !!etapaFinal && estadoEtapa(p, etapaFinal).s === "LISTO";
+  // Producción automática del Video 3D: voz al aprobar el guion y render en la laptop.
+  const falta = queFalta(p, p.escenaEn);
+  const rj = (p.render && typeof p.render === "object" && !Array.isArray(p.render) ? p.render : {}) as Record<string, string | null | undefined>;
+  const produccion = p.tipo !== "VIDEO_3D" ? null
+    : falta === "voz" ? (rj.vozError ? <span className="err">Voz pendiente: {rj.vozError}</span> : "Generando la voz de ElevenLabs (o en cola)")
+    : falta === "render" ? (estaTomado(p.renderTomado) ? `Renderizando en ${rj.equipo ?? "la laptop"} desde ${fmt(p.renderTomado!, u.zonaHoraria)}`
+      : rj.error ? <span className="err">El último render falló: {rj.error}</span> : "En cola del trabajador de render")
+    : null;
 
   return (
     <section className="ficha">
@@ -176,6 +185,8 @@ export default async function Ficha({ params }: { params: Promise<{ id: string }
               {p.serie && <><dt>Serie</dt><dd>{p.serie} · parte {p.parte}</dd></>}
               <dt>Etapa actual</dt><dd>{cur ? `${cur.et.n} · ${ESTADO_N[cur.s]}` : "Publicada"}</dd>
               <dt>Responsable</dt><dd>{quien(p, users)}</dd>
+              {p.tipo === "VIDEO_3D" && <><dt>Escena 3D</dt><dd>{p.escena ? <a className="ev-link" href={p.escena} target="_blank" rel="noopener noreferrer">A medida</a> : "Plantilla genérica (si Claude no sube una a medida)"}</dd></>}
+              {produccion && <><dt>Producción</dt><dd>{produccion}</dd></>}
               <dt>Carpeta</dt><dd>{p.carpetaDrive ? <a className="ev-link" href={p.carpetaDrive} target="_blank" rel="noopener noreferrer">Abrir en Drive</a> : "Sin carpeta aún"}</dd>
             </dl>
           </div>

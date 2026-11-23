@@ -1,0 +1,172 @@
+<body><div id="wrap">
+<canvas id="c" width="1080" height="1920"></canvas>
+<div class="ov" id="tint"></div>
+<div class="ov" id="vig"></div>
+<div id="topshade"></div>
+<div id="card"><div class="lab" id="clab"></div><div class="val" id="cval"></div><div class="sub" id="csub"></div></div>
+<div id="end"><div class="p" id="endp"></div><div class="q" id="endq"></div></div>
+<div class="ov" id="fade"></div>
+<div class="ov" id="flash"></div>
+</div>
+<script src="node_modules/three/build/three.min.js"></script>
+<script src="base.js"></script>
+<script>
+/*
+ * Escena genérica (plantilla) del trabajador de render. Se arma sola desde guion.json, sin escribir código:
+ * - cada `plano` del guion cae en uno de cinco sets (planeta, cristal, átomo, partículas, barras);
+ * - una frase con cifra muestra la tarjeta de abajo con conteo; si no, la palabra clave (*así*) como etiqueta;
+ * - la última frase (o la del bloque de llamado a la acción) muestra la tarjeta final.
+ * Determinista: todo depende solo de t.
+ */
+stars();
+scene.add(new THREE.HemisphereLight(0x9fc0ff, 0x202030, .6));
+const sun = new THREE.DirectionalLight(0xfff2e0, 1.5); sun.position.set(-6, 4, 5); scene.add(sun);
+const rim = new THREE.DirectionalLight(0x6fb6ff, .7); rim.position.set(5, 2, -4); scene.add(rim);
+
+const PAL = ['#5CF2C4', '#FFB23F', '#7FB2FF', '#FF6B8A', '#C49BFF'];
+const SET_X = { planeta: 0, cristal: 14, atomo: 28, particulas: 42, barras: 56 };
+const SETS = {};
+for (const k in SET_X) SETS[k] = group(scene, SET_X[k], 0, 0);
+
+/* planeta */
+const E = makeEarth(SETS.planeta, 1.15); E.tilt.rotation.z = .41;
+const luna = mesh(new THREE.SphereGeometry(.22, 32, 24), std(0xbfc3cc, { roughness: .95 }), 0, 0, 0, SETS.planeta);
+
+/* cristal */
+const cris = group(SETS.cristal);
+const crisM = mesh(new THREE.IcosahedronGeometry(1.05, 0), std(0x5cf2c4, { roughness: .15, metalness: .3, flatShading: true, transparent: true, opacity: .92 }), 0, 0, 0, cris);
+const crisW = mesh(new THREE.IcosahedronGeometry(1.32, 1), basic(0x9ff7e0, { wireframe: true, transparent: true, opacity: .35 }), 0, 0, 0, cris);
+mesh(new THREE.SphereGeometry(1.6, 32, 24), glowMat(0x5cf2c4, 2.4, .9), 0, 0, 0, cris);
+const shards = [];
+for (let i = 0; i < 14; i++) shards.push({ m: mesh(new THREE.TetrahedronGeometry(.12 + rnd(i + 5) * .1), std(0xa8fff0, { flatShading: true }), 0, 0, 0, cris), a: rnd(i) * 6.28, b: rnd(i + 30) * 2 - 1, r: 1.7 + rnd(i + 60) * .6, s: .3 + rnd(i + 90) * .5 });
+
+/* átomo */
+const nucleo = group(SETS.atomo);
+for (let i = 0; i < 9; i++) {
+  const u = rnd(i + 200) * 2 - 1, a = rnd(i + 210) * 6.28, s = Math.sqrt(1 - u * u);
+  mesh(new THREE.SphereGeometry(.26, 24, 16), std(i % 2 ? 0xff6b8a : 0x7fb2ff, { roughness: .35 }), Math.cos(a) * s * .3, u * .3, Math.sin(a) * s * .3, nucleo);
+}
+mesh(new THREE.SphereGeometry(.9, 32, 24), glowMat(0x7fb2ff, 2.2, .8), 0, 0, 0, nucleo);
+const orbitas = [0, 1, 2].map(k => {
+  const g = group(SETS.atomo); g.rotation.set(k * 1.05 + .3, k * .7, 0);
+  mesh(new THREE.TorusGeometry(1.45, .012, 8, 120), basic(0x9fc4ff, { transparent: true, opacity: .55 }), 0, 0, 0, g);
+  const e = mesh(new THREE.SphereGeometry(.09, 16, 12), basic(0xffffff), 1.45, 0, 0, g);
+  mesh(new THREE.SphereGeometry(.22, 16, 12), glowMat(0xbfe0ff, 1.6, 1.4), 0, 0, 0, e);
+  return { g, e, v: 1.3 + k * .35 };
+});
+
+/* partículas */
+const NP = 900, pPos = new Float32Array(NP * 3), pBase = [];
+for (let i = 0; i < NP; i++) { const u = rnd(i + 400) * 2 - 1, a = rnd(i + 401) * 6.28, r = .6 + rnd(i + 402) * .9; pBase.push({ u, a, r, w: .2 + rnd(i + 403) * .8 }); }
+const pGeo = new THREE.BufferGeometry(); pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+const pMat = new THREE.PointsMaterial({ size: 7, color: 0xffb23f, transparent: true, opacity: .9, depthWrite: false, blending: THREE.AdditiveBlending });
+SETS.particulas.add(new THREE.Points(pGeo, pMat));
+const pCore = mesh(new THREE.SphereGeometry(.35, 32, 24), basic(0xffe1a0), 0, 0, 0, SETS.particulas);
+mesh(new THREE.SphereGeometry(.9, 32, 24), glowMat(0xffb23f, 1.8, 1.2), 0, 0, 0, pCore);
+
+/* barras */
+const base = mesh(new THREE.CylinderGeometry(1.9, 1.9, .08, 64), std(0x1a2238, { roughness: .8 }), 0, -1.05, 0, SETS.barras);
+const barras = [];
+for (let i = 0; i < 5; i++) {
+  const m = mesh(new THREE.BoxGeometry(.42, 1, .42), std(new THREE.Color(PAL[i]).getHex(), { roughness: .35, metalness: .1 }), (i - 2) * .62, -1, 0, SETS.barras);
+  barras.push({ m, h: .5 + rnd(i + 500) * 1.6 });
+}
+
+/* ---------- lectura del guion ---------- */
+const limpio = s => s.replace(/\*/g, '').trim();
+const clave = l => { const m = l.texto.match(/\*([^*]+)\*/); return m ? m[1].trim() : ''; };
+// Cifra en formato español: 800.000 · 0,04 % · 432 · 1,5 millones
+const RE_NUM = /(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d+))?\s*(%|°C|°|km\/h|km|kg|años|millones|millón|mil|veces|metros|grados|litros)?/i;
+function cifra(l) {
+  const m = limpio(l.texto).match(RE_NUM); if (!m) return null;
+  const val = parseFloat(m[1].replace(/\./g, '') + (m[2] ? '.' + m[2] : ''));
+  if (!isFinite(val)) return null;
+  if (!m[3] && /^(19|20)\d\d$/.test(m[1])) return { val: m[1], unit: '', dec: 0 };  // un año no se cuenta
+  return { val, unit: m[3] || '', dec: m[2] ? m[2].length : 0 };
+}
+const ORDEN = ['planeta', 'cristal', 'atomo', 'particulas', 'barras'];
+const PISTAS = { planeta: /planet|tierra|mundo|espacio|luna|sol|clima|oc[eé]ano|cielo/i, atomo: /[aá]tomo|mol[eé]cul|qu[ií]mic|radia|energ|n[uú]cle|laborat|cient/i,
+  particulas: /part[ií]cul|aire|gas|polvo|virus|c[eé]lul|bacteri|sangre|cuerpo|cerebro/i, barras: /contador|cifra|numero|número|dato|gr[aá]fic|escala|compar/i,
+  cristal: /cristal|hielo|agua|roca|diamante|mineral|objeto|prop/i };
+const hash = s => { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
+function setDe(plano) {
+  for (const k of ORDEN) if (PISTAS[k].test(plano)) return k;
+  return ORDEN[hash(plano || 'x') % ORDEN.length];
+}
+const N = L.length;
+const esCierre = i => i === N - 1 || /llamado|cta|cierre/i.test((L[i].bloque || '') + ' ' + (L[i].evento || ''));
+const INFO = L.map((l, i) => {
+  const set = setDe(String(l.plano || l.evento || ''));
+  const c = cifra(l), k = clave(l);
+  return { set, c, k, col: PAL[hash(String(l.bloque || i)) % PAL.length], fin: esCierre(i) && i >= N - 2 };
+});
+// Tarjeta final: la palabra clave de la última frase, o un llamado genérico.
+const ULT = INFO.findIndex(x => x.fin);
+$('endp').textContent = ULT >= 0 && INFO[ULT].k && !INFO[ULT].c ? INFO[ULT].k : 'Síguenos';
+$('endq').textContent = 'para más ciencia en 3D';
+
+/* ---------- cámara ---------- */
+const CENTRO = { planeta: V(0, 0, 0), cristal: V(0, 0, 0), atomo: V(0, 0, 0), particulas: V(0, 0, 0), barras: V(0, -.2, 0) };
+function shotOf(i) {
+  const x = INFO[i], c = SETS[x.set].position;
+  const a = (rnd(i * 7 + 3) - .5) * 1.6, el = (rnd(i * 7 + 4) - .4) * .7, d = 6.0 + rnd(i * 7 + 5) * 1.2;
+  const tgt = V(c.x + CENTRO[x.set].x, c.y + CENTRO[x.set].y - .1, c.z);
+  return { set: x.set, pos: V(tgt.x + Math.sin(a) * d * Math.cos(el), tgt.y + Math.sin(el) * d + .2, tgt.z + Math.cos(a) * d * Math.cos(el)), tgt, push: .12 };
+}
+
+/* ---------- cuadro ---------- */
+const _tp = new THREE.Vector3();
+function renderFrame(t) {
+  const { i, l, lt, S, cut } = placeCamera(t, shotOf);
+  const x = INFO[i], env = talkEnv(t);
+  const pulso = 1 + env * .05;
+  for (const k in SETS) SETS[k].visible = k === S.set;
+
+  if (S.set === 'planeta') {
+    E.spin.rotation.y = t * .12; E.clouds.rotation.y = t * .02;
+    luna.position.set(Math.cos(t * .35) * 2.1, Math.sin(t * .35) * .5, Math.sin(t * .35) * 2.1);
+    SETS.planeta.scale.setScalar(pulso);
+  } else if (S.set === 'cristal') {
+    cris.rotation.set(Math.sin(t * .4) * .3, t * .5, 0); crisW.rotation.y = -t * .3;
+    crisM.material.color.set(x.col); crisM.material.emissive.set(x.col); crisM.material.emissiveIntensity = .28; crisM.scale.setScalar(pulso);
+    shards.forEach((s, j) => { const a = s.a + t * s.s; s.m.position.set(Math.cos(a) * s.r, s.b * 1.2 + Math.sin(t + j) * .1, Math.sin(a) * s.r); s.m.rotation.set(t * 1.3 + j, t + j, 0); });
+  } else if (S.set === 'atomo') {
+    nucleo.rotation.set(t * .3, t * .45, 0); nucleo.scale.setScalar(pulso);
+    orbitas.forEach(o => { const a = t * o.v * 2; o.e.position.set(Math.cos(a) * 1.45, Math.sin(a) * 1.45, 0); o.g.rotation.z = t * .15; });
+  } else if (S.set === 'particulas') {
+    for (let j = 0; j < NP; j++) {
+      const b = pBase[j], a = b.a + t * b.w * .6, s = Math.sqrt(1 - b.u * b.u), r = b.r * (1 + .12 * Math.sin(t * 1.5 + j) + env * .15);
+      pPos[j * 3] = Math.cos(a) * s * r; pPos[j * 3 + 1] = b.u * r; pPos[j * 3 + 2] = Math.sin(a) * s * r;
+    }
+    pGeo.attributes.position.needsUpdate = true; pMat.color.set(x.col);
+    pCore.scale.setScalar(pulso);
+  } else if (S.set === 'barras') {
+    SETS.barras.rotation.y = Math.sin(t * .3) * .35;
+    barras.forEach((b, j) => {
+      const crece = sm((lt - .1 - j * .08) / .7);
+      const h = Math.max(.02, (x.c && j === 4 ? 2.1 : b.h) * (i > 0 && INFO[i - 1].set === 'barras' ? 1 : crece));
+      b.m.scale.y = h; b.m.position.y = -1 + h / 2;
+    });
+  }
+
+  renderer.render(scene, camera);
+
+  // capas HTML
+  fadeCut(lt, cut && i > 0);
+  const gancho = TL.gancho && t < 3.2;          // montar.py pone la caja del gancho abajo en los primeros segundos
+  const card = !gancho && x.c && !x.fin ? { lab: x.k && !RE_NUM.test(x.k) ? x.k : '', val: x.c.val, unit: x.c.unit, dec: x.c.dec, col: x.col, from: typeof x.c.val === 'number' ? 0 : undefined } : null;
+  const prevI = i > 0 ? INFO[i - 1] : null;
+  const prev = prevI && prevI.c && !prevI.fin ? { lab: '', val: prevI.c.val, unit: prevI.c.unit } : null;
+  renderCard(card, prev, lt);
+  // Sin cifra: la palabra clave como etiqueta sobre el objeto.
+  const etiqueta = !gancho && !x.c && !x.fin && x.k ? { p: _tp.set(SETS[S.set].position.x - 1.1, SETS[S.set].position.y + .95, SETS[S.set].position.z + .3), txt: x.k.length > 26 ? x.k.slice(0, 25) + '…' : x.k, delay: .25 } : null;
+  renderTag(etiqueta, lt);
+  const endA = x.fin ? sm((lt - .15) / .4) : 0;
+  $('end').style.opacity = endA; $('end').style.transform = `scale(${.85 + .15 * endA}) rotate(${(1 - endA) * -3}deg)`;
+  $('flash').style.opacity = i === 0 ? Math.max(0, 1 - lt / .35) * .5 : 0;
+  $('tint').style.background = x.col; $('tint').style.opacity = .06;
+}
+window.renderFrame = renderFrame;
+window.ready = document.fonts.ready.then(() => true);
+</script>
+</body></html>
