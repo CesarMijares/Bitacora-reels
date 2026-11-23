@@ -21,6 +21,7 @@ import { diaLocal, horaLocal, zonaDe } from "@/lib/horarios";
 import { asignarHuecosPendientes, liberarHuecosPublicados, programable } from "@/lib/programar";
 import { registrarPublicacionAuto } from "@/lib/registrar";
 import { hashtagsDe, pageIdDe } from "@/lib/espacios";
+import { pausadasDe } from "@/lib/espacios-datos";
 import { cuentasMeta, fbEstado, fbPublicar, fbPublicarLaminas, igCrear, igCrearLaminas, igEstado, igPublicar, type CuentasMeta } from "./meta";
 import { ytConectado, ytSubir } from "./youtube";
 import { medirPendientes, type Medicion } from "./medir";
@@ -128,6 +129,9 @@ export async function avanzarPublicaciones(limiteMs = 45e3): Promise<{ pasos: Pa
       if (P[red] || Date.now() - t0 > limiteMs) continue;
       const fila = p.publicaciones.find((x) => x.red === red);
       const anotar = (estado: string, detalle?: string) => pasos.push({ pieza: p.id, titulo: p.titulo, red, estado, detalle });
+      // Red en pausa en el espacio (cuenta inhabilitada, etc.): no se publica ni se reintenta.
+      const pausa = pausadasDe(p.espacio)[red];
+      if (pausa) { anotar("EN_PAUSA", pausa.motivo); continue; }
       const texto = textoPara(p, red, tags);
       try {
         // A mano: LinkedIn siempre; TikTok si la cuenta no está conectada (respaldo con el kit de la ficha)

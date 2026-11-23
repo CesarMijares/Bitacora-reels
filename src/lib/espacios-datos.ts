@@ -44,3 +44,9 @@ export const VACIO: ValoresEspacio = {
   formatos: ["Dato curioso", "Mito", "Escala"], fuentes: "", hashtags: "", reelsPorDia: 1, videoLargo: "no", activo: true,
   horarios: ["12:30", "18:30", "21:00"], zonaHoraria: "America/Guayaquil",
 };
+
+/** Red en pausa en un espacio (por ejemplo, una cuenta inhabilitada): no se publica en ella. */
+export type RedPausada = { motivo: string; desde: string; por: string };
+export const pausadasDe = (e: { redesPausadas?: unknown }) =>
+  (e.redesPausadas && typeof e.redesPausadas === "object" && !Array.isArray(e.redesPausadas) ? e.redesPausadas : {}) as Record<string, RedPausada>;
+export const estaPausada = (e: { redesPausadas?: unknown }, red: string) => !!pausadasDe(e)[red];

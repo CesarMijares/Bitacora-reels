@@ -4,7 +4,9 @@ import { db } from "@/lib/db";
 import { fmt } from "@/lib/estado";
 import { socioActual } from "@/lib/sesion";
 import { espacioActivo, listaEspacios, pageIdDe } from "@/lib/espacios";
-import { formatosDe } from "@/lib/espacios-datos";
+import { formatosDe, pausadasDe } from "@/lib/espacios-datos";
+import { REDES } from "@/lib/etapas";
+import { FormPausarRed } from "@/components/FormPausarRed";
 import { horariosDe, zonaDe } from "@/lib/horarios";
 import { listarPaginas } from "@/lib/publicar/meta";
 import { ytConectado } from "@/lib/publicar/youtube";
@@ -94,6 +96,13 @@ export default async function ConfigEspacio({ params, searchParams }: { params: 
                 <a href="/privacidad">Nuestra privacidad</a>
               </p>
             </div>
+          </div>
+
+          <div className="panel" id="pausa">
+            <h2>Redes en pausa</h2>
+            <FormPausarRed espacioId={e.id}
+              pausadas={Object.entries(pausadasDe(e)).map(([red, x]) => ({ red: red as (typeof REDES)[number]["k"], nombre: REDES.find((r) => r.k === red)?.n ?? red, motivo: x.motivo, desde: fmt(new Date(x.desde), u.zonaHoraria), por: x.por }))}
+              disponibles={REDES.filter((r) => !pausadasDe(e)[r.k]).map((r) => ({ red: r.k, nombre: r.n }))} />
           </div>
 
           <div className="panel">

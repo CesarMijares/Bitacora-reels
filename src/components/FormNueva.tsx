@@ -5,7 +5,7 @@ import { accionNuevaPieza, type Res } from "@/app/(app)/acciones";
 import { FORMATOS, REDES, TIPO_N, esVideo } from "@/lib/etapas";
 import { RedNombre } from "@/components/RedIcono";
 
-export function FormNueva({ etapasTxt }: { etapasTxt: Record<TipoPieza, string> }) {
+export function FormNueva({ etapasTxt, pausadas = [] }: { etapasTxt: Record<TipoPieza, string>; pausadas?: string[] }) {
   const [res, action, pending] = useActionState<Res, FormData>(accionNuevaPieza, null);
   const [tipo, setTipo] = useState<TipoPieza>("VIDEO_3D");
   const video = esVideo(tipo);
@@ -22,10 +22,10 @@ export function FormNueva({ etapasTxt }: { etapasTxt: Record<TipoPieza, string> 
         <span className="hint">Etapas: {etapasTxt[tipo]}</span></div>
       <div className="field"><span className="lbl" id="lbl-redes">Redes donde se publica</span>
         <div className="checks" role="group" aria-labelledby="lbl-redes">
-          {REDES.map((r) => { const off = !!r.soloVideo && !video; return (
+          {REDES.map((r) => { const pausada = pausadas.includes(r.k); const off = (!!r.soloVideo && !video) || pausada; return (
             <span key={r.k}><input type="checkbox" name="redes" id={`nr-${r.k}`} value={r.k} disabled={off}
-              defaultChecked={["INSTAGRAM", "TIKTOK", "FACEBOOK"].includes(r.k)} />
-              <label htmlFor={`nr-${r.k}`}><RedNombre red={r.k} size={14} /></label></span>); })}
+              defaultChecked={!pausada && ["INSTAGRAM", "TIKTOK", "FACEBOOK"].includes(r.k)} />
+              <label htmlFor={`nr-${r.k}`} title={pausada ? "En pausa en este espacio" : undefined}><RedNombre red={r.k} size={14} nombre={pausada ? `${r.n} (en pausa)` : undefined} /></label></span>); })}
         </div>
         <span className="hint">YouTube Shorts solo admite video.</span></div>
       <div className="row2">

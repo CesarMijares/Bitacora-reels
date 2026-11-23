@@ -7,6 +7,7 @@ import { db } from "@/lib/db";
 import { corregirPublicacion, registrarAvance } from "@/lib/registrar";
 import { socioActual } from "@/lib/sesion";
 import { espacioActivo } from "@/lib/espacios";
+import { estaPausada } from "@/lib/espacios-datos";
 import { ETAPA_FINAL, REDES, esVideo } from "@/lib/etapas";
 import { cuandoTexto, esHorarioDelEspacio, horariosDe, instante, siguienteHorario, zonaDe } from "@/lib/horarios";
 import { asignarHueco, fijarHora } from "@/lib/programar";
@@ -59,9 +60,11 @@ export async function accionNuevaPieza(_: Res, f: FormData): Promise<Res> {
   if (!r.success) return { error: r.error.issues[0].message };
   const d = r.data;
   const tipo = d.tipo as TipoPieza;
-  const redes = d.redes.filter((x) => esVideo(tipo) || !REDES.find((y) => y.k === x)?.soloVideo) as Red[];
-  if (!redes.length) return { error: "YouTube Shorts solo admite video: elige otra red." };
   const esp = await espacioActivo();
+  const conTipo = d.redes.filter((x) => esVideo(tipo) || !REDES.find((y) => y.k === x)?.soloVideo) as Red[];
+  if (!conTipo.length) return { error: "YouTube Shorts solo admite video: elige otra red." };
+  const redes = conTipo.filter((x) => !estaPausada(esp, x));
+  if (!redes.length) return { error: `Las redes elegidas están en pausa en ${esp.nombre}. Elige otra.` };
   const sp = d.serie?.match(/^(.*?)\s+(\S+)$/);
   const p = await db.pieza.create({
     data: {

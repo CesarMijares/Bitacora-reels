@@ -3,6 +3,7 @@ import { ETAPAS, TIPO_N } from "@/lib/etapas";
 import { nombreGrupo } from "@/lib/estado";
 import { socioActual } from "@/lib/sesion";
 import { espacioActivo } from "@/lib/espacios";
+import { pausadasDe } from "@/lib/espacios-datos";
 import { FormNueva } from "@/components/FormNueva";
 import type { TipoPieza } from "@prisma/client";
 
@@ -17,7 +18,7 @@ export default async function Nueva() {
       <h1>Nueva pieza</h1>
       <p className="lead">Agrega al calendario un video, una imagen o un carrusel. Las etapas se arman solas según el tipo. Se agrega al espacio <b>{esp.nombre}</b>.</p>
       <div className="nueva-grid">
-        <FormNueva etapasTxt={etapasTxt} />
+        <FormNueva etapasTxt={etapasTxt} pausadas={Object.keys(pausadasDe(esp))} />
         <aside className="panel nueva-lado">
           <span className="mono-lbl">Cómo avanza cada tipo</span>
           {tipos.map((t) => (

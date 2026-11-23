@@ -920,3 +920,12 @@ th{background:#0A0F1B}
 .horario-fuera{margin-top:12px;padding:12px 14px;border-radius:10px;border:1px solid color-mix(in srgb,var(--st-rev) 45%,transparent);background:var(--tint-rev)}
 .horario-fuera p{margin:0;font-size:14px;line-height:1.5}
 .horario-fuera b{color:var(--st-rev)}
+
+/* Redes en pausa del espacio */
+.pausa{display:flex;flex-direction:column;gap:12px}
+.pausa-item{display:flex;flex-direction:column;gap:6px;padding:12px;border-radius:10px;background:var(--tint-rech);border:1px solid color-mix(in srgb,var(--st-rech) 35%,transparent)}
+.pausa-item .btn-mini{align-self:flex-start}
+.pausa-cab{display:flex;align-items:center;gap:8px}
+.tag-pausa{margin-left:auto;color:var(--st-rech);border-color:color-mix(in srgb,var(--st-rech) 45%,transparent)}
+.pausa-form select,.pausa-form input{font:inherit}
+.pausa-form .btn{align-self:flex-start}

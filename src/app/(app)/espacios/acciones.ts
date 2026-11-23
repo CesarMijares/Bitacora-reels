@@ -6,7 +6,10 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { socioActual } from "@/lib/sesion";
 import { COOKIE_ESPACIO } from "@/lib/espacios";
-import { CHECKLIST, FORMATOS_ESPACIO, IDIOMAS, ESTILOS, checklistDe } from "@/lib/espacios-datos";
+import { CHECKLIST, FORMATOS_ESPACIO, IDIOMAS, ESTILOS, checklistDe, pausadasDe } from "@/lib/espacios-datos";
+import { publicadas, redesDe } from "@/lib/estado";
+import { redN } from "@/lib/etapas";
+import type { Red } from "@prisma/client";
 import { listarPaginas } from "@/lib/publicar/meta";
 import { esHora, ordenarHorarios, zonaValida } from "@/lib/horarios";
 import { ttDesconectar } from "@/lib/publicar/tiktok";
@@ -120,4 +123,47 @@ export async function accionChecklist(f: FormData) {
   const c = checklistDe(e);
   await db.espacio.update({ where: { id }, data: { checklist: { ...c, [k]: !c[k] } } });
   revalidatePath("/monetizacion");
+}
+
+const REDES_PAUSABLES: Red[] = ["INSTAGRAM", "FACEBOOK", "YOUTUBE", "TIKTOK", "LINKEDIN"];
+
+/**
+ * Pone en pausa una red del espacio (por ejemplo, una cuenta inhabilitada) o la reactiva.
+ * Al pausar, la quita de las piezas del espacio que todavía no se publicaron en ella (queda en el historial de
+ * cambios de cada pieza) y la publicación automática deja de usarla. Al reactivar no se vuelve a agregar sola.
+ */
+export async function accionPausarRed(_: Res, f: FormData): Promise<Res> {
+  const u = await socioActual();
+  const id = Number(f.get("id")), red = String(f.get("red") ?? "") as Red, que = String(f.get("que") ?? "pausar");
+  if (!REDES_PAUSABLES.includes(red)) return { error: "Elige una red." };
+  const e = await db.espacio.findUnique({ where: { id } });
+  if (!e) return { error: "El espacio no existe." };
+  const pausadas = pausadasDe(e), nombre = redN(red);
+
+  if (que === "reactivar") {
+    if (!pausadas[red]) return { error: `${nombre} no está en pausa.` };
+    const resto = Object.fromEntries(Object.entries(pausadas).filter(([k]) => k !== red));
+    await db.espacio.update({ where: { id }, data: { redesPausadas: resto } });
+    revalidatePath("/", "layout");
+    return { ok: `${nombre} reactivada. Las piezas nuevas ya pueden usarla; a las que ya existen agrégala desde su ficha (Editar) si quieres publicarlas ahí.` };
+  }
+
+  const motivo = String(f.get("motivo") ?? "").trim().slice(0, 300);
+  if (motivo.length < 5) return { error: "Escribe el motivo, por ejemplo «Cuenta inhabilitada por Meta»." };
+  if (pausadas[red]) return { error: `${nombre} ya está en pausa.` };
+  const ps = await db.pieza.findMany({ where: { espacioId: id }, include: { eventos: { include: { usuario: true } } } });
+  const txt = (v: string[]) => [...v].sort().join(", ");
+  const pendiente = (p: (typeof ps)[number]) => redesDe(p).includes(red) && !publicadas(p)[red];
+  const cambios = ps.filter((p) => pendiente(p) && redesDe(p).length > 1).map((p) => {
+    const antes = redesDe(p), despues = antes.filter((r) => r !== red);
+    return { p, despues, antes: txt(antes), texto: txt(despues) };
+  });
+  const solas = ps.filter((p) => pendiente(p) && redesDe(p).length === 1).length;
+  await db.$transaction([
+    db.espacio.update({ where: { id }, data: { redesPausadas: { ...pausadas, [red]: { motivo, desde: new Date().toISOString(), por: u.name ?? u.email ?? "socio" } } } }),
+    ...cambios.map((c) => db.pieza.update({ where: { id: c.p.id }, data: { redes: c.despues } })),
+    ...(cambios.length ? [db.cambioPieza.createMany({ data: cambios.map((c) => ({ piezaId: c.p.id, usuarioId: u.id, campo: "Redes", antes: c.antes, despues: `${c.texto} (${nombre} en pausa: ${motivo})` })) })] : []),
+  ]);
+  revalidatePath("/", "layout");
+  return { ok: `${nombre} en pausa: se quitó de ${cambios.length} pieza${cambios.length === 1 ? "" : "s"} sin publicar en esa red.${solas ? ` ${solas} pieza${solas === 1 ? "" : "s"} solo tenía${solas === 1 ? "" : "n"} ${nombre}: cámbiale${solas === 1 ? "" : "s"} la red desde la ficha.` : ""}` };
 }

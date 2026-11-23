@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { fdia, fmt, tzNombre } from "@/lib/estado";
 import { socioActual } from "@/lib/sesion";
 import { espacioActivo, pageIdDe } from "@/lib/espacios";
+import { pausadasDe } from "@/lib/espacios-datos";
 import { cuentasMeta } from "@/lib/publicar/meta";
 import { ytConectado } from "@/lib/publicar/youtube";
 import { piezasProgramadas } from "@/lib/publicar";
@@ -66,8 +67,10 @@ export default async function Publicacion({ searchParams }: { searchParams: Prom
       {avisoYt && <p className="ok" role="status">{avisoYt}</p>}
 
       <div className="conexiones">
-        <Conexion red="Instagram" k="INSTAGRAM" estado={!meta.ok ? "error" : meta.c.ig ? "ok" : "no"}>
-          <p className="ev-meta">{meta.ok ? (meta.c.ig ? `@${meta.c.ig}` : "Sin cuenta de Instagram vinculada a la página.") : meta.error}</p>
+        <Conexion red="Instagram" k="INSTAGRAM" estado={pausadasDe(esp).INSTAGRAM ? "error" : !meta.ok ? "error" : meta.c.ig ? "ok" : "no"}>
+          <p className="ev-meta">{pausadasDe(esp).INSTAGRAM
+            ? <>En pausa: {pausadasDe(esp).INSTAGRAM.motivo}. No se publica ahí (<Link href={`/espacios/${esp.id}#pausa`}>reactivar</Link>).</>
+            : meta.ok ? (meta.c.ig ? `@${meta.c.ig}` : "Sin cuenta de Instagram vinculada a la página.") : meta.error}</p>
         </Conexion>
         <Conexion red="Facebook" k="FACEBOOK" estado={meta.ok ? "ok" : "error"}>
           <p className="ev-meta">{meta.ok ? `Página «${meta.c.pagina}»` : meta.error}</p>

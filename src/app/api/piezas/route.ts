@@ -5,6 +5,7 @@ import { ESTADO_N, ETAPAS, TIPO_N, esVideo } from "@/lib/etapas";
 import { actual, estadoEtapa, publicadas, redesDe } from "@/lib/estado";
 import { piezasConEventos } from "@/lib/sesion";
 import { notificar } from "@/lib/registrar";
+import { pausadasDe } from "@/lib/espacios-datos";
 
 /** Busca un espacio por id o por slug; sin valor, el primero (Ciencia 3D). */
 async function resolverEspacio(v?: string | number | null) {
@@ -62,13 +63,16 @@ export async function POST(req: Request) {
   const lista = esLote ? (b.data as z.infer<typeof Lote>).piezas : [b.data as z.infer<typeof Lote>["piezas"][number]];
 
   const creadas: { id: number; eventoId: number }[] = [];
-  const cacheEsp = new Map<string, number | null>();
+  const cacheEsp = new Map<string, { id: number; pausadas: string[] } | null>();
   for (const { nota, espacio, ...d } of lista) {
     const k = String(espacio ?? "");
-    if (!cacheEsp.has(k)) cacheEsp.set(k, (await resolverEspacio(espacio))?.id ?? null);
-    const espacioId = cacheEsp.get(k);
-    if (!espacioId) return json({ error: `El espacio «${k}» no existe.`, creadas: creadas.map((c) => c.id) }, 400);
-    const redes = esVideo(d.tipo) ? d.redes : d.redes.filter((r) => r !== "YOUTUBE");
+    if (!cacheEsp.has(k)) { const e = await resolverEspacio(espacio); cacheEsp.set(k, e ? { id: e.id, pausadas: Object.keys(pausadasDe(e)) } : null); }
+    const esp = cacheEsp.get(k);
+    if (!esp) return json({ error: `El espacio «${k}» no existe.`, creadas: creadas.map((c) => c.id) }, 400);
+    const espacioId = esp.id;
+    // Sin las redes en pausa del espacio (por ejemplo, una cuenta inhabilitada).
+    const redes = (esVideo(d.tipo) ? d.redes : d.redes.filter((r) => r !== "YOUTUBE")).filter((r) => !esp.pausadas.includes(r));
+    if (!redes.length) return json({ error: "Todas las redes de la pieza están en pausa en ese espacio.", creadas: creadas.map((c) => c.id) }, 400);
     const p = await db.pieza.create({
       data: { ...d, redes, espacioId, fechaPublicacion: new Date(d.fechaPublicacion + "T00:00:00Z"), creadoPorId: bot.id },
     });

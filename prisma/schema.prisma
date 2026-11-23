@@ -111,6 +111,8 @@ model Espacio {
   zonaHoraria String   @default("America/Guayaquil") @db.VarChar(60)
   // Prueba de horario en curso: { flojo, propuesto, inicio, fin, socio, socioId, caida } (ver src/lib/rendimiento.ts)
   pruebaHorario Json?
+  // Redes en pausa (por ejemplo, una cuenta inhabilitada): { INSTAGRAM: { motivo, desde, por } }. No se publica en ellas.
+  redesPausadas Json?
   activo      Boolean  @default(true)
   createdAt   DateTime @default(now()) @db.DateTime(3)
 
