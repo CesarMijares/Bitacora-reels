@@ -54,10 +54,10 @@ export default async function Viral({ params }: { params: Promise<{ id: string }
               </>
             ) : (
               <>
-                <h2>{v.estado === "ANALIZANDO" ? "Claude lo está analizando" : "En cola para analizar"}</h2>
-                <p className="hint">Claude revisa cada hora: corta las escenas, transcribe la voz, mira los fotogramas clave y escribe el análisis. Esta página se completa sola cuando termina; recárgala más tarde.</p>
+                <h2>{v.estado === "ANALIZANDO" ? "Muse lo está analizando" : "En cola para analizar"}</h2>
+                <p className="hint">Muse revisa cada hora: corta las escenas, transcribe la voz, mira los fotogramas clave y escribe el análisis. Esta página se completa sola cuando termina; recárgala más tarde.</p>
                 <ol className="vir-pasos">
-                  <li>Detección de cortes de escena</li><li>Transcripción palabra por palabra</li><li>Fotogramas clave</li><li>Audio: música y ritmo</li><li>Análisis de Claude y adaptación a cada espacio</li>
+                  <li>Detección de cortes de escena</li><li>Transcripción palabra por palabra</li><li>Fotogramas clave</li><li>Audio: música y ritmo</li><li>Análisis de Muse y adaptación a cada espacio</li>
                 </ol>
               </>
             )}

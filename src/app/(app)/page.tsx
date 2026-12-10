@@ -201,7 +201,7 @@ export default async function Tablero({ searchParams }: { searchParams: Promise<
               );
             })}
         </TablaPaginada>
-        <p className="hint" style={{ marginTop: 8 }}>Redes: IG Instagram · TT TikTok · YT YouTube Shorts · FB Facebook · IN LinkedIn. En verde, las redes donde ya salió.</p>
+        <p className="hint" style={{ marginTop: 8 }}>Redes: IG Instagram · TT TikTok · YT YouTube · FB Facebook · IN LinkedIn. En verde, las redes donde ya salió.</p>
       </section>
     </section>
   );

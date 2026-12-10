@@ -5,7 +5,7 @@ import type { Res } from "@/app/(app)/acciones";
 import { ZONAS } from "@/lib/horarios";
 import { CAPACIDAD_MOTOR, ESTILOS, FORMATOS_ESPACIO, IDIOMAS, MUSICAS, TONOS, VIDEO_LARGO, type ValoresEspacio } from "@/lib/espacios-datos";
 
-/** Perfil editorial del espacio: lo que Claude usa para escribir, poner voz y armar cada video. */
+/** Perfil editorial del espacio: lo que Muse usa para escribir, poner voz y armar cada video. */
 export function FormEspacio({ v, otros }: { v: ValoresEspacio; otros: number }) {
   const [res, action, pending] = useActionState<Res, FormData>(accionGuardarEspacio, null);
   const [ritmo, setRitmo] = useState(v.reelsPorDia);

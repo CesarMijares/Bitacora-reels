@@ -9,7 +9,7 @@ const Cuerpo = z.union([
   z.object({ error: z.string().trim().min(1).max(2000) }),
 ]);
 
-/** Ficha de un viral para Claude (con la transcripción si ya existe). */
+/** Ficha de un viral para Muse (con la transcripción si ya existe). */
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   if (!(await botDesdeToken(req))) return json({ error: "Token no válido." }, 401);
   const v = await db.viral.findUnique({ where: { id: Number((await params).id) } });
@@ -18,7 +18,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
 }
 
 /**
- * Claude avanza un viral:
+ * Muse avanza un viral:
  *  - { "estado": "ANALIZANDO" } lo toma (solo si está En cola, o si quedó Analizando hace más de 2 horas).
  *  - { "analisis": {...} } guarda el análisis (se valida el formato) y lo deja Analizado.
  *  - { "error": "..." } lo deja en Error con el motivo.

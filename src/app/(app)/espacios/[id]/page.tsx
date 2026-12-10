@@ -109,7 +109,7 @@ export default async function ConfigEspacio({ params, searchParams }: { params: 
             <h2>Equipo</h2>
             <ul className="esp-equipo">
               {socios.map((s) => <li key={s.id}><span className="avatar">{(s.name ?? "?").slice(0, 1)}</span><span>{s.name}</span><small>Aprueba</small></li>)}
-              <li><span className="avatar avatar-claude">C</span><span>Claude</span><small>Idea → guion → voz → video</small></li>
+              <li><span className="avatar avatar-claude">M</span><span>Muse</span><small>Idea → guion → narración → video final</small></li>
             </ul>
             <p className="hint">Los socios ven y aprueban las piezas de todos los espacios.</p>
           </div>

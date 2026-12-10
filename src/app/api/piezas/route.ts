@@ -13,7 +13,7 @@ async function resolverEspacio(v?: string | number | null) {
   return db.espacio.findFirst({ where: typeof v === "number" || /^\d+$/.test(String(v)) ? { id: Number(v) } : { slug: String(v) } });
 }
 
-/** Lista de piezas con su estado actual (para que Claude sepa qué sigue). ?espacio=slug|id filtra por espacio. */
+/** Lista de piezas con su estado actual (para que Muse sepa qué sigue). ?espacio=slug|id filtra por espacio. */
 export async function GET(req: Request) {
   if (!(await botDesdeToken(req))) return json({ error: "Token no válido." }, 401);
   const filtro = new URL(req.url).searchParams.get("espacio");
@@ -34,7 +34,7 @@ export async function GET(req: Request) {
 
 const Nueva = z.object({
   titulo: z.string().min(5),
-  tipo: z.enum(["VIDEO_3D", "VIDEO_ATOM", "IMAGEN", "CARRUSEL"]),
+  tipo: z.enum(["EPISODIO_LARGO", "SHORT_YT", "IMAGEN", "CARRUSEL"]),
   redes: z.array(z.enum(["INSTAGRAM", "TIKTOK", "YOUTUBE", "FACEBOOK", "LINKEDIN"])).min(1),
   fechaPublicacion: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   formato: z.string().default("Dato curioso"),
@@ -49,8 +49,8 @@ const Nueva = z.object({
 const Lote = z.object({ piezas: z.array(Nueva.extend({ nota: z.string().optional() })).min(1).max(62) });
 
 /**
- * Claude propone piezas: una (el cuerpo es la pieza) o un lote ({ "piezas": [...] }, por ejemplo el calendario del mes).
- * Cada pieza entra con la etapa «Idea» En revisión y un socio la aprueba antes de que empiece el guion.
+ * Muse propone piezas: una (el cuerpo es la pieza) o un lote ({ "piezas": [...] }, por ejemplo el calendario del mes).
+ * Cada pieza entra con la etapa «Idea» En revisión y James la aprueba antes de que empiece el guion.
  * Un lote manda un solo WhatsApp con el enlace a «Por aprobar».
  */
 export async function POST(req: Request) {
@@ -78,7 +78,7 @@ export async function POST(req: Request) {
     });
     const ev = await db.evento.create({
       data: { piezaId: p.id, etapa: "idea", usuarioId: bot.id, estadoAnterior: "PENDIENTE", estadoNuevo: "EN_REVISION",
-        nota: nota?.trim() || "Idea propuesta por Claude", origen: "API", ip: req.headers.get("x-forwarded-for")?.split(",")[0] ?? null },
+        nota: nota?.trim() || "Idea propuesta por Muse", origen: "API", ip: req.headers.get("x-forwarded-for")?.split(",")[0] ?? null },
     });
     creadas.push({ id: p.id, eventoId: ev.id });
   }
@@ -86,7 +86,7 @@ export async function POST(req: Request) {
   const primera = await db.pieza.findUnique({ where: { id: creadas[0].id }, include: { eventos: { include: { usuario: true } } } });
   const n = creadas.length;
   const avisos = await notificar(primera!, creadas[0].eventoId, n > 1
-    ? { linea: `Claude propuso ${n} ideas nuevas para aprobar.`, ruta: "/aprobar" }
-    : { linea: `Claude propuso una idea: ${primera!.titulo}`, ruta: `/pieza/${primera!.id}` });
+    ? { linea: `Muse propuso ${n} ideas nuevas para aprobar.`, ruta: "/aprobar" }
+    : { linea: `Muse propuso una idea: ${primera!.titulo}`, ruta: `/pieza/${primera!.id}` });
   return json({ ids: creadas.map((c) => c.id), id: creadas[0].id, avisos }, 201);
 }

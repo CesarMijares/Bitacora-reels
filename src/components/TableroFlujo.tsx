@@ -202,7 +202,7 @@ function CardCuerpo({ t, guardando }: { t: Tarjeta; guardando?: boolean }) {
   return (
     <>
       {guardando ? <span className="pill s-Pendiente"><span className="dot" />Guardando…</span>
-        : c && <Chip s={c.s} texto={c.s === "EN_CURSO" && c.et.grupo === "BOT" ? "Claude trabajando" : undefined} />}
+        : c && <Chip s={c.s} texto={c.s === "EN_CURSO" && c.et.grupo === "BOT" ? "Muse trabajando" : undefined} />}
       <span className="pc-t">{t.titulo}</span>
       <span className={`pc-m mono${t.atrasada ? " late" : ""}`}>#{t.id} · {t.fecha}{t.atrasada ? " · atrasada" : ""}</span>
     </>
@@ -224,7 +224,7 @@ function Card({ t, ayudaId, guardando, oculta, menuAbierto, alternarMenu, opcion
       className={`pc pc-mov ${c ? cls(c.s) : ""}${oculta ? " pc-origen" : ""}${guardando ? " pc-guardando" : ""}`}>
       <div className="pc-top">
         {guardando ? <span className="pill s-Pendiente"><span className="dot" />Guardando…</span>
-          : c && <Chip s={c.s} texto={c.s === "EN_CURSO" && c.et.grupo === "BOT" ? "Claude trabajando" : undefined} />}
+          : c && <Chip s={c.s} texto={c.s === "EN_CURSO" && c.et.grupo === "BOT" ? "Muse trabajando" : undefined} />}
         <button type="button" className="pc-menu-btn" aria-expanded={menuAbierto} aria-controls={menuId} disabled={guardando}
           onClick={alternarMenu} onKeyDown={(e) => e.stopPropagation()}>Mover a…</button>
       </div>

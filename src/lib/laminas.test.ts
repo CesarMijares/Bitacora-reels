@@ -105,10 +105,10 @@ test("notas: laminasDe toma la última entrega del arte (la corregida tras un re
   const nuevas = urls.map((u) => u.replace(".png", "-v2.png"));
   const p = { eventos: [
     { etapa: "guion", estadoNuevo: "LISTO", nota: null },
-    { etapa: "arte", estadoNuevo: "EN_REVISION", nota: notaLaminas(urls) },
-    { etapa: "arte", estadoNuevo: "RECHAZADO", nota: "Motivo: Texto ilegible" },
-    { etapa: "arte", estadoNuevo: "EN_REVISION", nota: notaLaminas(nuevas) },
-    { etapa: "arte", estadoNuevo: "LISTO", nota: null },
+    { etapa: "diseno", estadoNuevo: "EN_REVISION", nota: notaLaminas(urls) },
+    { etapa: "diseno", estadoNuevo: "RECHAZADO", nota: "Motivo: Texto ilegible" },
+    { etapa: "diseno", estadoNuevo: "EN_REVISION", nota: notaLaminas(nuevas) },
+    { etapa: "diseno", estadoNuevo: "LISTO", nota: null },
   ] };
   assert.deepEqual(laminasDe(p), nuevas);
   assert.deepEqual(laminasDe({ eventos: [] }), []);

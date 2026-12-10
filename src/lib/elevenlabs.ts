@@ -1,6 +1,6 @@
 /**
  * Voz de ElevenLabs por API, con los ajustes del documento «Estándar de voz y texto · Reels 3D».
- * La llave y la voz viven solo en Vercel (ELEVENLABS_API_KEY, ELEVENLABS_VOICE_ID); Claude nunca las ve.
+ * La llave y la voz viven solo en Vercel (ELEVENLABS_API_KEY, ELEVENLABS_VOICE_ID); Muse nunca las ve.
  */
 export type Alineacion = { characters: string[]; character_start_times_seconds: number[]; character_end_times_seconds: number[] };
 

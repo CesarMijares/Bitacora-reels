@@ -74,7 +74,7 @@ export function FormViral({ espacios, activo }: { espacios: { id: number; nombre
       {subiendo && <div className="vir-progreso" role="progressbar" aria-valuenow={progreso} aria-valuemin={0} aria-valuemax={100} aria-label="Subiendo el video"><i style={{ width: `${progreso}%` }} /><span>{progreso < 100 ? `Subiendo… ${progreso} %` : "Registrando…"}</span></div>}
       {error && <p className="err" role="alert">{error}</p>}
       <button className="btn" type="submit" disabled={subiendo}>{subiendo ? "Subiendo…" : "Subir y analizar"}</button>
-      <p className="hint">Claude revisa cada hora si hay videos nuevos: en menos de una hora tienes el análisis.</p>
+      <p className="hint">Muse revisa cada hora si hay videos nuevos: en menos de una hora tienes el análisis.</p>
     </form>
   );
 }

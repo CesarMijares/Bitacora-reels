@@ -7,12 +7,12 @@ import { RedNombre } from "@/components/RedIcono";
 
 export function FormNueva({ etapasTxt, pausadas = [] }: { etapasTxt: Record<TipoPieza, string>; pausadas?: string[] }) {
   const [res, action, pending] = useActionState<Res, FormData>(accionNuevaPieza, null);
-  const [tipo, setTipo] = useState<TipoPieza>("VIDEO_3D");
+  const [tipo, setTipo] = useState<TipoPieza>("EPISODIO_LARGO");
   const video = esVideo(tipo);
   return (
     <form className="panel" action={action} style={{ maxWidth: 760 }}>
       {res?.ok && <p className="ok" role="status">{res.ok}</p>}
-      <div className="field"><label htmlFor="n-titulo">Título</label><input id="n-titulo" name="titulo" placeholder="Ej.: 5 mitos de la radiación que todos creen" /></div>
+      <div className="field"><label htmlFor="n-titulo">Título</label><input id="n-titulo" name="titulo" placeholder="Ej.: La Casa del Reloj — La casa que nunca duerme" /></div>
       <div className="field"><span className="lbl" id="lbl-tipo">Tipo de pieza</span>
         <div className="checks" role="radiogroup" aria-labelledby="lbl-tipo">
           {(Object.keys(TIPO_N) as TipoPieza[]).map((t) => (
@@ -27,7 +27,7 @@ export function FormNueva({ etapasTxt, pausadas = [] }: { etapasTxt: Record<Tipo
               defaultChecked={!pausada && ["INSTAGRAM", "TIKTOK", "FACEBOOK"].includes(r.k)} />
               <label htmlFor={`nr-${r.k}`} title={pausada ? "En pausa en este espacio" : undefined}><RedNombre red={r.k} size={14} nombre={pausada ? `${r.n} (en pausa)` : undefined} /></label></span>); })}
         </div>
-        <span className="hint">YouTube Shorts solo admite video.</span></div>
+        <span className="hint">YouTube solo admite video.</span></div>
       <div className="row2">
         <div className="field"><label htmlFor="n-fecha">Fecha de publicación</label><input id="n-fecha" name="fecha" type="date" /></div>
         <div className="field"><label htmlFor="n-formato">Formato</label>
@@ -38,7 +38,7 @@ export function FormNueva({ etapasTxt, pausadas = [] }: { etapasTxt: Record<Tipo
           <div className="field"><label htmlFor="n-medida">{video ? "Duración (segundos)" : "Número de láminas"}</label>
             <input id="n-medida" name="medida" type="number" min={1} key={tipo} defaultValue={video ? 60 : 7} /></div>
         ) : <div />}
-        <div className="field"><label htmlFor="n-serie">Serie y parte (opcional)</label><input id="n-serie" name="serie" placeholder="Ej.: Radiación 3/3" /></div>
+        <div className="field"><label htmlFor="n-serie">Serie y parte (opcional)</label><input id="n-serie" name="serie" placeholder="Ej.: La Casa del Reloj 1/3" /></div>
       </div>
       {res?.error && <p className="err" role="alert">{res.error}</p>}
       <button className="btn" type="submit" disabled={pending}>{pending ? "Agregando…" : "Agregar al calendario"}</button>

@@ -43,7 +43,7 @@ export async function accionRegistrar(_: Res, f: FormData): Promise<Res> {
 
 const NuevaPieza = z.object({
   titulo: z.string().trim().min(5, "Escribe el título de la pieza."),
-  tipo: z.enum(["VIDEO_3D", "VIDEO_ATOM", "IMAGEN", "CARRUSEL"]),
+  tipo: z.enum(["EPISODIO_LARGO", "SHORT_YT", "IMAGEN", "CARRUSEL"]),
   redes: z.array(z.enum(["INSTAGRAM", "TIKTOK", "YOUTUBE", "FACEBOOK", "LINKEDIN"])).min(1, "Elige al menos una red donde se va a publicar."),
   fecha: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Elige la fecha de publicación."),
   formato: z.string().min(1),
@@ -62,7 +62,7 @@ export async function accionNuevaPieza(_: Res, f: FormData): Promise<Res> {
   const tipo = d.tipo as TipoPieza;
   const esp = await espacioActivo();
   const conTipo = d.redes.filter((x) => esVideo(tipo) || !REDES.find((y) => y.k === x)?.soloVideo) as Red[];
-  if (!conTipo.length) return { error: "YouTube Shorts solo admite video: elige otra red." };
+  if (!conTipo.length) return { error: "YouTube solo admite video: elige otra red." };
   const redes = conTipo.filter((x) => !estaPausada(esp, x));
   if (!redes.length) return { error: `Las redes elegidas están en pausa en ${esp.nombre}. Elige otra.` };
   const sp = d.serie?.match(/^(.*?)\s+(\S+)$/);
@@ -115,7 +115,7 @@ export async function accionEditarPieza(_: Res, f: FormData): Promise<Res> {
   if (!pieza) return { error: "No encontramos esa pieza." };
   const redes = d.redes as Red[];
   if (!esVideo(pieza.tipo) && redes.some((red) => REDES.find((o) => o.k === red)?.soloVideo)) {
-    return { error: "YouTube Shorts solo admite video. Quita esa red." };
+    return { error: "YouTube solo admite video. Quita esa red." };
   }
   const publicadas = new Set(pieza.eventos.flatMap((e) => (e.red ? [e.red] : [])));
   if ([...publicadas].some((red) => !redes.includes(red))) return { error: "No puedes quitar una red donde ya se registró una publicación." };
@@ -219,7 +219,7 @@ export async function accionAprobar(_: Res, f: FormData): Promise<Res> {
   }
 }
 
-/** Aprueba de una vez todas las ideas que propuso Claude (sin un WhatsApp por cada una). */
+/** Aprueba de una vez todas las ideas que propuso Muse (sin un WhatsApp por cada una). */
 export async function accionAprobarIdeas(_: Res, f: FormData): Promise<Res> {
   const u = await socioActual();
   const ids = f.getAll("ids").map(Number).filter(Number.isInteger);
@@ -238,7 +238,7 @@ export async function accionAprobarIdeas(_: Res, f: FormData): Promise<Res> {
   revalidatePath("/", "layout");
   return errores.length
     ? { error: `Aprobaste ${ok}. No se pudieron aprobar ${errores.length}: ${errores.join(" · ")}` }
-    : { ok: `Aprobaste ${ok} idea${ok === 1 ? "" : "s"}. Claude empieza los guiones por orden de fecha.` };
+    : { ok: `Aprobaste ${ok} idea${ok === 1 ? "" : "s"}. Muse empieza los guiones por orden de fecha.` };
 }
 
 /** Textos de publicación por red (los que usa la publicación automática y el kit de TikTok). */
@@ -369,7 +369,7 @@ export async function accionHorario(_: Res, f: FormData): Promise<Res> {
   const id = Number(f.get("pieza")), que = String(f.get("que") ?? "");
   const p = await db.pieza.findUnique({ where: { id }, include: { espacio: true } });
   if (!p) return { error: "La pieza no existe." };
-  if (!ETAPA_FINAL[p.tipo]) return { error: "Solo los videos 3D, las imágenes y los carruseles se publican solos a una hora." };
+  if (!ETAPA_FINAL[p.tipo]) return { error: "Solo los episodios largos, los Shorts, las imágenes y los carruseles se publican solos a una hora." };
   const tz = zonaDe(p.espacio);
   const q = { usuarioId: u.id, ip: (await headers()).get("x-forwarded-for")?.split(",")[0] ?? null };
   try {

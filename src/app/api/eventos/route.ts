@@ -14,13 +14,13 @@ const Body = z.object({
 
 /**
  * Imágenes y carruseles: el guion que se manda a revisión tiene que traer un `laminas.json` válido
- * («Archivos: laminas=<url>» en la nota) y el arte final se entrega con sus láminas.
+ * («Archivos: laminas=<url>» en la nota) y el diseño se entrega con sus láminas.
  */
 async function errorLaminas(x: z.infer<typeof Body>): Promise<string | null> {
-  if (x.estado !== "EN_REVISION" || (x.etapa !== "guion" && x.etapa !== "arte")) return null;
+  if (x.estado !== "EN_REVISION" || (x.etapa !== "guion" && x.etapa !== "diseno")) return null;
   const p = await db.pieza.findUnique({ where: { id: x.piezaId }, select: { tipo: true } });
   if (!p || !esDeLaminas(p.tipo)) return null;
-  if (x.etapa === "arte") return laminasDeNota(x.nota).length ? null : "El arte final se entrega con «node bitacora.mjs entregar-laminas <id> lamina_01.png …» (POST /api/piezas/<id>/laminas).";
+  if (x.etapa === "diseno") return laminasDeNota(x.nota).length ? null : "El diseño se entrega con «node bitacora.mjs entregar-laminas <id> lamina_01.png …» (POST /api/piezas/<id>/laminas).";
   const url = urlGuionLaminas(x.nota);
   if (!url) return "Sube laminas.json y pon su dirección en la nota: «Archivos: laminas=<url>».";
   const g = await fetch(url).then((r) => (r.ok ? r.json() : null), () => null);
@@ -29,7 +29,7 @@ async function errorLaminas(x: z.infer<typeof Body>): Promise<string | null> {
   return v.ok ? null : `laminas.json no es válido: ${v.errores.join(" ")}`;
 }
 
-/** Claude registra avances de guion, voz, video y arte final. */
+/** Muse registra avances de guion, narración, video, montaje, video final, texto y diseño. */
 export async function POST(req: Request) {
   const bot = await botDesdeToken(req);
   if (!bot) return json({ error: "Token no válido." }, 401);

@@ -12,7 +12,7 @@ const Body = z.object({
 
 /**
  * Mueve una pieza a otra columna del «Flujo de producción» (arrastrar y soltar, o el menú «Mover a…»).
- * Solo socios con sesión: el token de Claude no sirve aquí, porque mover hacia adelante es aprobar.
+ * Solo socios con sesión: el token de Muse no sirve aquí, porque mover hacia adelante es aprobar.
  * 409 si la regla ya no lo permite con los datos frescos; 422 si falta la nota al devolver.
  */
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {

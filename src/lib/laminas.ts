@@ -83,7 +83,7 @@ type Ev = { etapa: string; nota: string | null; estadoNuevo: string };
 /** Imágenes de la última entrega del arte final (en orden). Vacío si todavía no hay. */
 export function laminasDe(p: { eventos: Ev[] }): string[] {
   for (const e of [...p.eventos].reverse()) {
-    if (e.etapa !== "arte") continue;
+    if (e.etapa !== "diseno") continue;
     const urls = laminasDeNota(e.nota);
     if (urls.length) return urls;
   }

@@ -18,7 +18,7 @@ export default async function Virales() {
       <header className="esp-cab">
         <div>
           <h1>Virales</h1>
-          <p className="lead">Sube un video que esté funcionando y Claude lo desarma: estructura, gancho, guion, edición, estilo y nicho. Después lo conviertes en una pieza propia con un clic.</p>
+          <p className="lead">Sube un video que esté funcionando y Muse lo desarma: estructura, gancho, guion, edición, estilo y nicho. Después lo conviertes en una pieza propia con un clic.</p>
         </div>
       </header>
       <div className="vir-inicio">

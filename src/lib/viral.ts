@@ -1,5 +1,5 @@
 /**
- * Análisis de videos virales: formato del JSON que Claude guarda (lo valida la API) y textos de la pantalla.
+ * Análisis de videos virales: formato del JSON que Muse guarda (lo valida la API) y textos de la pantalla.
  * Sin dependencias de servidor: lo usan también los componentes del navegador.
  */
 import { z } from "zod";

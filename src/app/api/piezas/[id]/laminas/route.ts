@@ -7,8 +7,8 @@ import { registrarAvance } from "@/lib/registrar";
 const Body = z.object({ urls: z.array(z.string().url()).min(1).max(10), nota: z.string().max(1000).optional() });
 
 /**
- * Entrega del arte final de una imagen o un carrusel (`node bitacora.mjs entregar-laminas <id> lamina_01.png …`):
- * recibe las direcciones de las láminas ya subidas a Blob, en orden, y deja «Arte final» En revisión.
+ * Entrega del diseño de una imagen o un carrusel (`node bitacora.mjs entregar-laminas <id> lamina_01.png …`):
+ * recibe las direcciones de las láminas ya subidas a Blob, en orden, y deja «Diseño» En revisión.
  * La ficha y la bandeja muestran la galería; cuando un socio la aprueba, la pieza recibe su horario.
  */
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -23,7 +23,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const mal = errorEntrega(b.data.urls, p.tipo, id);
   if (mal) return json({ error: mal }, 422);
   try {
-    const r = await registrarAvance(bot, { piezaId: id, etapa: "arte", estado: "EN_REVISION", enlace: b.data.urls[0], nota: notaLaminas(b.data.urls, b.data.nota) },
+    const r = await registrarAvance(bot, { piezaId: id, etapa: "diseno", estado: "EN_REVISION", enlace: b.data.urls[0], nota: notaLaminas(b.data.urls, b.data.nota) },
       "API", req.headers.get("x-forwarded-for")?.split(",")[0]);
     return json({ ...r, laminas: b.data.urls.length }, 201);
   } catch (e) {

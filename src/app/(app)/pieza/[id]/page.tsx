@@ -45,10 +45,11 @@ export default async function Ficha({ params }: { params: Promise<{ id: string }
   const lams = esDeLaminas(p.tipo) ? laminasDe(p) : [];
   const empezo = filas.length > 0 || Object.keys(I).length > 0;
   const aprobado = !!etapaFinal && estadoEtapa(p, etapaFinal).s === "LISTO";
-  // Producción automática del Video 3D: voz al aprobar el guion y render en la laptop.
+  // Producción automática (legado Reels 3D: voz al aprobar el guion y render en la laptop).
+  // En Crónicas no hay etapa «voz» ni render en laptop: queFalta devuelve «nada» y esto queda en null.
   const falta = queFalta(p, p.escenaEn);
   const rj = (p.render && typeof p.render === "object" && !Array.isArray(p.render) ? p.render : {}) as Record<string, string | null | undefined>;
-  const produccion = p.tipo !== "VIDEO_3D" ? null
+  const produccion = !esVideo(p.tipo) ? null
     : falta === "voz" ? (rj.vozError ? <span className="err">Voz pendiente: {rj.vozError}</span> : "Generando la voz de ElevenLabs (o en cola)")
     : falta === "render" ? (estaTomado(p.renderTomado) ? `Renderizando en ${rj.equipo ?? "la laptop"} desde ${fmt(p.renderTomado!, u.zonaHoraria)}`
       : rj.error ? <span className="err">El último render falló: {rj.error}</span> : "En cola del trabajador de render")
@@ -127,7 +128,7 @@ export default async function Ficha({ params }: { params: Promise<{ id: string }
               <p className="ev-meta" style={{ marginTop: 0 }}>Enviado por {rev.envio.usuario.name}, {fmt(rev.envio.createdAt, u.zonaHoraria)}.</p>
               {rev.envio.nota && <blockquote className="detalle-nota">{rev.envio.nota}</blockquote>}
               {esDeLaminas(p.tipo) && <div style={{ margin: "0 0 12px" }}><EntregableLaminas etapa={rev.et.k} nota={rev.envio.nota} tipo={p.tipo} /></div>}
-              {rev.enlace && !(esDeLaminas(p.tipo) && rev.et.k === "arte") && <div style={{ margin: "0 0 12px" }}>{esGuionJson(rev.enlace) ? <GuionPrevia url={rev.enlace} /> : <Entregable url={rev.enlace} />}</div>}
+              {rev.enlace && !(esDeLaminas(p.tipo) && rev.et.k === "diseno") && <div style={{ margin: "0 0 12px" }}>{esGuionJson(rev.enlace) ? <GuionPrevia url={rev.enlace} /> : <Entregable url={rev.enlace} />}</div>}
               {rev.envio.usuarioId === u.id
                 ? <p className="hint">Lo mandaste tú a revisión: lo aprueba otro socio.</p>
                 : <FormAprobar piezaId={p.id} etapa={rev.et.k} etapaN={rev.et.n} pideEnlace={!rev.enlace && !SIN_ENLACE.includes(rev.et.k)} />}
@@ -185,13 +186,12 @@ export default async function Ficha({ params }: { params: Promise<{ id: string }
               {p.serie && <><dt>Serie</dt><dd>{p.serie} · parte {p.parte}</dd></>}
               <dt>Etapa actual</dt><dd>{cur ? `${cur.et.n} · ${ESTADO_N[cur.s]}` : "Publicada"}</dd>
               <dt>Responsable</dt><dd>{quien(p, users)}</dd>
-              {p.tipo === "VIDEO_3D" && <><dt>Escena 3D</dt><dd>{p.escena ? <a className="ev-link" href={p.escena} target="_blank" rel="noopener noreferrer">A medida</a> : "Plantilla genérica (si Claude no sube una a medida)"}</dd></>}
               {produccion && <><dt>Producción</dt><dd>{produccion}</dd></>}
               <dt>Carpeta</dt><dd>{p.carpetaDrive ? <a className="ev-link" href={p.carpetaDrive} target="_blank" rel="noopener noreferrer">Abrir en Drive</a> : "Sin carpeta aún"}</dd>
             </dl>
           </div>
 
-          {lams.length > 0 && rev?.et.k !== "arte" && (
+          {lams.length > 0 && rev?.et.k !== "diseno" && (
             <div className="panel">
               <div className="panel-tit"><h2>Arte final</h2><span className="hint">{lams.length} lámina{lams.length > 1 ? "s" : ""}{aprobado ? " · aprobado" : ""}</span></div>
               <GaleriaLaminas urls={lams} />

@@ -31,7 +31,7 @@ export default async function Nueva() {
               </ol>
             </div>
           ))}
-          <p className="hint">Claude toma sola las etapas de idea, guion, voz y video a la 1:23; a los socios solo les llega lo que hay que aprobar.</p>
+          <p className="hint">Muse toma las etapas de guion, narración, video, montaje y video final; a James solo le llega lo que hay que aprobar.</p>
         </aside>
       </div>
     </section>

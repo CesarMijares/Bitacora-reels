@@ -3,7 +3,7 @@ import { botDesdeToken, json } from "@/lib/api";
 
 /**
  * Enlace al motor de reels 3D más reciente (el .zip subido a Vercel Blob en la carpeta «motor/»).
- * Las sesiones programadas de Claude lo bajan de aquí antes de producir.
+ * Las sesiones programadas de Muse lo bajan de aquí antes de producir.
  */
 export async function GET(req: Request) {
   if (!(await botDesdeToken(req))) return json({ error: "Token no válido." }, 401);

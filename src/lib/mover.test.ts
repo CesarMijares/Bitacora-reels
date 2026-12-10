@@ -12,7 +12,7 @@ type Ev = { id: number; piezaId: number; etapa: string; red: Red | null; usuario
   nota: string | null; enlace: string | null; origen: string; ip: string | null; publicadoEn: Date | null; createdAt: Date };
 
 const socio = (id: string, name: string) => ({ id, name, email: `${id}@x.test`, rol: "SOCIO", activo: true, area: "Edición", telefono: "+593990000000", avisoModo: "TODOS", avisoPropios: true, zonaHoraria: "America/Guayaquil" });
-const USERS = [socio("ana", "Ana"), socio("leo", "Leo"), { ...socio("bot", "Claude"), rol: "BOT" }];
+const USERS = [socio("ana", "Ana"), socio("leo", "Leo"), { ...socio("bot", "Muse"), rol: "BOT" }];
 const DRIVE = "https://drive.google.com/file/d/abc/view";
 
 const bd = { publicarEn: null as Date | null, eventos: [] as Ev[], publicaciones: [] as { piezaId: number; red: Red; estado: string }[], whatsapps: [] as string[], sesion: null as string | null, reloj: 0 };
@@ -25,7 +25,7 @@ function alta(d: Partial<Ev>) {
 const db = {
   pieza: {
     findUnique: async ({ where }: { where: { id: number } }) => where.id !== 1 ? null : {
-      id: 1, titulo: "Fobos: la luna que se cae", tipo: "VIDEO_3D", redes: ["INSTAGRAM", "TIKTOK"], espacioId: 1,
+      id: 1, titulo: "Fobos: la luna que se cae", tipo: "EPISODIO_LARGO", redes: ["INSTAGRAM", "TIKTOK"], espacioId: 1,
       fechaPublicacion: new Date("2026-11-14T00:00:00Z"), publicarEn: bd.publicarEn, espacio: { horarios: ["12:30"], zonaHoraria: "America/Guayaquil" },
       eventos: bd.eventos.map(conUsuario), publicaciones: bd.publicaciones,
     },
@@ -73,7 +73,7 @@ async function mover(cuerpo: unknown, cabeceras: Record<string, string> = {}) {
 }
 const pieza = async () => (await db.pieza.findUnique({ where: { id: 1 } }))! as unknown as Parameters<typeof actual>[0];
 const estado = async (k: string) => estadoEtapa(await pieza(), k).s;
-/** Deja la pieza con el guion En revisión (enviado por Claude) y la idea aprobada. */
+/** Deja la pieza con el guion En revisión (enviado por Muse) y la idea aprobada. */
 function guionEnRevision() {
   alta({ piezaId: 1, etapa: "idea", usuarioId: "leo", estadoAnterior: "EN_REVISION", estadoNuevo: "LISTO" });
   alta({ piezaId: 1, etapa: "guion", usuarioId: "bot", estadoAnterior: "PENDIENTE", estadoNuevo: "EN_REVISION", enlace: DRIVE, origen: "API" });
@@ -82,11 +82,11 @@ function guionEnRevision() {
 beforeEach(() => { bd.publicarEn = null; bd.eventos = []; bd.publicaciones = []; bd.whatsapps = []; bd.sesion = "ana"; bd.reloj = 0; });
 
 describe("POST /api/piezas/:id/mover", () => {
-  it("401 sin sesión, aunque llegue el token de Claude", async () => {
+  it("401 sin sesión, aunque llegue el token de Muse", async () => {
     guionEnRevision();
     bd.sesion = null;
-    process.env.CLAUDE_API_TOKEN = "token-de-claude-de-pruebas-0123456789";
-    const r = await mover({ destino: "voz" }, { authorization: `Bearer ${process.env.CLAUDE_API_TOKEN}` });
+    process.env.MUSE_API_TOKEN = "token-de-muse-de-pruebas-0123456789";
+    const r = await mover({ destino: "narracion" }, { authorization: `Bearer ${process.env.MUSE_API_TOKEN}` });
     assert.equal(r.status, 401);
     assert.equal(await estado("guion"), "EN_REVISION");
   });
@@ -94,7 +94,7 @@ describe("POST /api/piezas/:id/mover", () => {
   it("401 si la sesión es del bot o de un socio inactivo", async () => {
     guionEnRevision();
     bd.sesion = "bot";
-    assert.equal((await mover({ destino: "voz" })).status, 401);
+    assert.equal((await mover({ destino: "narracion" })).status, 401);
   });
 
   it("400 si no dice a dónde", async () => {
@@ -103,26 +103,26 @@ describe("POST /api/piezas/:id/mover", () => {
 
   it("aprobar_y_avanzar: registra la aprobación (con la nota) y el inicio de la siguiente, y avisa por WhatsApp", async () => {
     guionEnRevision();
-    const r = await mover({ destino: "voz", desde: "guion", nota: "Buen gancho" });
+    const r = await mover({ destino: "narracion", desde: "guion", nota: "Buen gancho" });
     assert.equal(r.status, 200, r.cuerpo.error);
     assert.equal(r.cuerpo.tipo, "aprobar_y_avanzar");
     const [aprobacion, inicio] = bd.eventos.slice(-2);
     assert.deepEqual([aprobacion.etapa, aprobacion.estadoAnterior, aprobacion.estadoNuevo, aprobacion.usuarioId, aprobacion.nota, aprobacion.enlace],
       ["guion", "EN_REVISION", "LISTO", "ana", "Buen gancho", DRIVE]);
-    assert.deepEqual([inicio.etapa, inicio.estadoAnterior, inicio.estadoNuevo, inicio.usuarioId], ["voz", "PENDIENTE", "PENDIENTE", "ana"]);
-    assert.equal(actual(await pieza())?.et.k, "voz");
-    assert.equal(await estado("voz"), "PENDIENTE"); // la producción diaria la toma como siempre
+    assert.deepEqual([inicio.etapa, inicio.estadoAnterior, inicio.estadoNuevo, inicio.usuarioId], ["narracion", "PENDIENTE", "PENDIENTE", "ana"]);
+    assert.equal(actual(await pieza())?.et.k, "narracion");
+    assert.equal(await estado("narracion"), "PENDIENTE"); // la producción diaria la toma como siempre
     assert.ok(bd.whatsapps.length > 0 && bd.whatsapps[0].includes("Guion: En revisión → Listo"));
   });
 
   it("409 cuando el estado cambió: otro socio rechazó el guion mientras se arrastraba", async () => {
     guionEnRevision();
     // En el navegador de Ana la regla lo permitía…
-    assert.equal(evaluarMovimiento(await pieza(), "voz", { desde: "guion", usuarioId: "ana" }).tipo, "aprobar_y_avanzar");
+    assert.equal(evaluarMovimiento(await pieza(), "narracion", { desde: "guion", usuarioId: "ana" }).tipo, "aprobar_y_avanzar");
     // …pero Leo lo rechaza antes de que ella suelte la tarjeta.
     alta({ piezaId: 1, etapa: "guion", usuarioId: "leo", estadoAnterior: "EN_REVISION", estadoNuevo: "RECHAZADO", nota: "Cifra dudosa" });
     const n = bd.eventos.length;
-    const r = await mover({ destino: "voz", desde: "guion" });
+    const r = await mover({ destino: "narracion", desde: "guion" });
     assert.equal(r.status, 409);
     assert.equal(r.cuerpo.error, "El guion fue rechazado: hay que corregirlo.");
     assert.equal(bd.eventos.length, n, "no registra nada");
@@ -132,7 +132,7 @@ describe("POST /api/piezas/:id/mover", () => {
   it("409 cuando otro socio ya la devolvió a una etapa anterior", async () => {
     guionEnRevision();
     alta({ piezaId: 1, etapa: "idea", usuarioId: "leo", estadoAnterior: "LISTO", estadoNuevo: "RECHAZADO", nota: "Otro tema mejor" });
-    const r = await mover({ destino: "voz", desde: "guion" });
+    const r = await mover({ destino: "narracion", desde: "guion" });
     assert.equal(r.status, 409);
     assert.equal(r.cuerpo.error, "La pieza cambió mientras la movías: ahora está en Idea.");
   });
@@ -140,7 +140,7 @@ describe("POST /api/piezas/:id/mover", () => {
   it("avanzar: si otro socio ya aprobó, soltarla en la siguiente no falla ni duplica la aprobación", async () => {
     guionEnRevision();
     alta({ piezaId: 1, etapa: "guion", usuarioId: "leo", estadoAnterior: "EN_REVISION", estadoNuevo: "LISTO", enlace: DRIVE });
-    const r = await mover({ destino: "voz", desde: "guion" });
+    const r = await mover({ destino: "narracion", desde: "guion" });
     assert.deepEqual([r.status, r.cuerpo.tipo], [200, "avanzar"]);
     assert.equal(bd.eventos.filter((e) => e.etapa === "guion" && e.estadoNuevo === "LISTO").length, 1);
     assert.equal(bd.whatsapps.length, 0);
@@ -149,7 +149,7 @@ describe("POST /api/piezas/:id/mover", () => {
   it("409 al saltar etapas y al mover una pieza ya publicada", async () => {
     guionEnRevision();
     assert.equal((await mover({ destino: "video" })).status, 409);
-    for (const etapa of ["guion", "voz", "video"]) alta({ piezaId: 1, etapa, usuarioId: "leo", estadoAnterior: "EN_REVISION", estadoNuevo: "LISTO", enlace: DRIVE });
+    for (const etapa of ["guion", "narracion", "video"]) alta({ piezaId: 1, etapa, usuarioId: "leo", estadoAnterior: "EN_REVISION", estadoNuevo: "LISTO", enlace: DRIVE });
     alta({ piezaId: 1, etapa: "publica", red: "INSTAGRAM", usuarioId: "bot", estadoAnterior: "PENDIENTE", estadoNuevo: "LISTO", enlace: "https://www.instagram.com/reel/abc/" });
     const r = await mover({ destino: "guion", nota: "Hay que rehacer el cierre" });
     assert.deepEqual([r.status, r.cuerpo.error], [409, "Ya está publicada en Instagram."]);
@@ -169,13 +169,13 @@ describe("POST /api/piezas/:id/mover", () => {
   it("retroceder: el destino queda Rechazado con la nota y las etapas posteriores vuelven a Pendiente", async () => {
     guionEnRevision();
     alta({ piezaId: 1, etapa: "guion", usuarioId: "leo", estadoAnterior: "EN_REVISION", estadoNuevo: "LISTO", enlace: DRIVE });
-    alta({ piezaId: 1, etapa: "voz", usuarioId: "bot", estadoAnterior: "PENDIENTE", estadoNuevo: "LISTO", enlace: DRIVE, origen: "API" });
+    alta({ piezaId: 1, etapa: "narracion", usuarioId: "bot", estadoAnterior: "PENDIENTE", estadoNuevo: "LISTO", enlace: DRIVE, origen: "API" });
     alta({ piezaId: 1, etapa: "video", usuarioId: "bot", estadoAnterior: "PENDIENTE", estadoNuevo: "EN_REVISION", enlace: DRIVE, origen: "API" });
     bd.publicaciones = [{ piezaId: 1, red: "TIKTOK", estado: "MANUAL" }];
     const r = await mover({ destino: "guion", desde: "video", nota: "El dato del minuto 2 está mal: revisar la cifra" });
     assert.equal(r.status, 200, r.cuerpo.error);
     assert.equal(r.cuerpo.tipo, "retroceder");
-    assert.deepEqual([await estado("idea"), await estado("guion"), await estado("voz"), await estado("video"), await estado("publica")],
+    assert.deepEqual([await estado("idea"), await estado("guion"), await estado("narracion"), await estado("video"), await estado("publica")],
       ["LISTO", "RECHAZADO", "PENDIENTE", "PENDIENTE", "PENDIENTE"]);
     const rechazo = bd.eventos.find((e) => e.etapa === "guion" && e.estadoNuevo === "RECHAZADO")!;
     assert.deepEqual([rechazo.usuarioId, rechazo.nota], ["ana", "El dato del minuto 2 está mal: revisar la cifra"]);
@@ -186,7 +186,7 @@ describe("POST /api/piezas/:id/mover", () => {
 
   it("retroceder desde Publicación: libera el día y la hora que tenía asignados", async () => {
     guionEnRevision();
-    for (const etapa of ["guion", "voz", "video"]) alta({ piezaId: 1, etapa, usuarioId: "leo", estadoAnterior: "EN_REVISION", estadoNuevo: "LISTO", enlace: DRIVE });
+    for (const etapa of ["guion", "narracion", "video"]) alta({ piezaId: 1, etapa, usuarioId: "leo", estadoAnterior: "EN_REVISION", estadoNuevo: "LISTO", enlace: DRIVE });
     bd.publicarEn = new Date("2026-11-14T17:30:00Z");
     const r = await mover({ destino: "video", desde: "publica", nota: "Los subtítulos se salen del cuadro" });
     assert.equal(r.status, 200, r.cuerpo.error);
@@ -197,7 +197,7 @@ describe("POST /api/piezas/:id/mover", () => {
 
   it("409 al devolver una pieza que la publicación automática ya subió o está subiendo", async () => {
     guionEnRevision();
-    for (const etapa of ["guion", "voz", "video"]) alta({ piezaId: 1, etapa, usuarioId: "leo", estadoAnterior: "EN_REVISION", estadoNuevo: "LISTO", enlace: DRIVE });
+    for (const etapa of ["guion", "narracion", "video"]) alta({ piezaId: 1, etapa, usuarioId: "leo", estadoAnterior: "EN_REVISION", estadoNuevo: "LISTO", enlace: DRIVE });
     bd.publicaciones = [{ piezaId: 1, red: "TIKTOK", estado: "PUBLICADO" }];
     assert.equal((await mover({ destino: "guion", nota: "Hay que rehacer el cierre" })).cuerpo.error, "Ya está publicada en TikTok.");
     bd.publicaciones = [{ piezaId: 1, red: "INSTAGRAM", estado: "PROCESANDO" }];

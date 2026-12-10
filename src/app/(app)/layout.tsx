@@ -33,8 +33,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <div className="side-pie">
           {!manualVisto && <Link className="manual-aviso" href="/manual"><b>¿Primera vez?</b> Mira el manual de la Bitácora</Link>}
           <div className="auto">
-            <span className="mono-lbl">Producción automática</span>
-            <span>Claude trabaja a la <b>1:23</b> y publica a la <b>hora de cada pieza</b>.</span>
+            <span className="mono-lbl">Crónicas del Tiempo · Bitácora</span>
+            <span>Muse trabaja en guion, narración y video; James aprueba cada etapa. La publicación es por YouTube Studio.</span>
           </div>
           <div className="usuario">
             {u.image

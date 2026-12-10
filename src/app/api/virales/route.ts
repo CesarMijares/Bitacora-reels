@@ -7,7 +7,7 @@ const perfil = (e: { id: number; slug: string; nombre: string; nicho: string; pu
   ({ id: e.id, slug: e.slug, nombre: e.nombre, nicho: e.nicho, publico: e.publico, promesa: e.promesa, idioma: e.idioma, tono: e.tono, estilo: e.estilo, formatos: formatosDe(e) });
 
 /**
- * Virales por analizar (para la tarea de Claude que corre cada hora). ?estado=PENDIENTE (por defecto) | ANALIZANDO | LISTO | ERROR.
+ * Virales por analizar (para la tarea de Muse que corre cada hora). ?estado=PENDIENTE (por defecto) | ANALIZANDO | LISTO | ERROR.
  * Incluye los espacios activos: el análisis propone una adaptación para cada uno.
  */
 export async function GET(req: Request) {

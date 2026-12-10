@@ -14,7 +14,7 @@ export async function GET(_: Request, { params }: { params: Promise<{ id: string
   const m = /^(\d{1,2})(\.jpe?g)?$/i.exec(n);
   const piezaId = Number(id);
   if (!m || !Number.isInteger(piezaId)) return new Response("No encontrado", { status: 404 });
-  const eventos = await db.evento.findMany({ where: { piezaId, etapa: "arte" }, orderBy: { createdAt: "asc" }, select: { etapa: true, nota: true, estadoNuevo: true } });
+  const eventos = await db.evento.findMany({ where: { piezaId, etapa: "diseno" }, orderBy: { createdAt: "asc" }, select: { etapa: true, nota: true, estadoNuevo: true } });
   const url = laminasDe({ eventos })[Number(m[1]) - 1];
   if (!url) return new Response("No encontrado", { status: 404 });
   const r = await fetch(url);

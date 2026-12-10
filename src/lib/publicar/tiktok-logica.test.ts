@@ -142,7 +142,7 @@ test("troceo: rechaza archivos vacíos y trozos fuera de rango", () => {
 
 // ---------- Ficha ----------
 const creador: CreadorTikTok = {
-  usuario: "bitacorareels3d", nombre: "Bitácora Reels 3D", avatar: "https://p16.tiktokcdn.com/a.jpg",
+  usuario: "cronicasdeltiempo", nombre: "Crónicas del Tiempo", avatar: "https://p16.tiktokcdn.com/a.jpg",
   opciones: ["PUBLIC_TO_EVERYONE", "MUTUAL_FOLLOW_FRIENDS", "SELF_ONLY"], comentariosOff: false, duoOff: false, stitchOff: true, maxSeg: 600,
 };
 const base: EntradaFicha = { privacidad: "PUBLIC_TO_EVERYONE", comentarios: false, duo: false, stitch: false, comercial: false, marcaPropia: false, marcaTerceros: false, acepta: true };

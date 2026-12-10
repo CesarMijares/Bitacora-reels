@@ -1,7 +1,6 @@
 import type { Estado, Red, User } from "@prisma/client";
-import { after } from "next/server";
 import { db } from "./db";
-import { BOT_PUEDE, ESTADO_N, ETAPAS, SIN_ENLACE, TIPO_N, esEntregable, redN } from "./etapas";
+import { BOT_PUEDE, ESTADO_N, ETAPAS, ETAPAS_DRIVE, SIN_ENLACE, TIPO_N, redN } from "./etapas";
 import { cuandoPub, esCorreccion, estadoEtapa, fmt, localAUtc, miembros, nombreGrupo, pubInfo, publicadas, redesDe, type PiezaE } from "./estado";
 import { enviarWhatsApp } from "./whatsapp";
 import { botUser } from "./socios";
@@ -24,7 +23,7 @@ export async function registrarAvance(u: User, x: Entrada, origen: "WEB" | "API"
   const etapas = ETAPAS[p.tipo];
   const et = etapas.find((e) => e.k === x.etapa);
   if (!et) throw new Error("Esa etapa no corresponde a este tipo de pieza.");
-  if (u.rol === "BOT" && !BOT_PUEDE.includes(et.k)) throw new Error("Claude solo puede registrar idea, guion, voz, video y arte final.");
+  if (u.rol === "BOT" && !BOT_PUEDE.includes(et.k)) throw new Error("Muse solo puede registrar guion, narración, video, montaje, video final, texto y diseño.");
 
   const pub = et.k === "publica";
   const nuevo: Estado = pub ? "LISTO" : (x.estado as Estado);
@@ -37,7 +36,7 @@ export async function registrarAvance(u: User, x: Entrada, origen: "WEB" | "API"
 
   if (!nuevo || nuevo === "PENDIENTE") throw new Error("Elige el nuevo estado.");
   if (u.rol === "BOT" && (nuevo === "RECHAZADO" || (nuevo === "LISTO" && (et.aprueba || et.k === "idea"))))
-    throw new Error("Claude no aprueba ni rechaza: deja la etapa «En revisión» y la aprueba un socio.");
+    throw new Error("Muse no aprueba ni rechaza: deja la etapa «En revisión» y la aprueba James.");
   if (u.rol === "SOCIO" && nuevo === "LISTO" && antes === "EN_REVISION" && last?.usuarioId === u.id)
     throw new Error("Tú la mandaste a revisión: la tiene que aprobar otro socio.");
   if (!pub && nuevo === antes) throw new Error(`La etapa ya está en «${ESTADO_N[antes]}».`);
@@ -46,8 +45,12 @@ export async function registrarAvance(u: User, x: Entrada, origen: "WEB" | "API"
     if (publicadas(p)[x.red]) throw new Error(`Ya está registrada la publicación en ${redN(x.red)}.`);
     if (!/^https:\/\//.test(enlace)) throw new Error(`Pega el enlace de la publicación en ${redN(x.red)}.`);
     publicadoEn = x.publicadoEn ? fechaPub(x.publicadoEn, u.zonaHoraria) : new Date();
-  } else if (nuevo === "LISTO" && !SIN_ENLACE.includes(et.k) && !esEntregable(enlace)) {
-    throw new Error("Para marcar «Listo» pega el enlace de Drive (o del archivo subido) donde está el entregable.");
+  } else if (nuevo === "LISTO" && !SIN_ENLACE.includes(et.k) && ETAPAS_DRIVE.includes(et.k) && !/^https:\/\/(drive|docs)\.google\.com\//.test(enlace)) {
+    throw new Error("Para marcar «Listo» un guion, pega el enlace de Google Drive donde está el guion.");
+  } else if (nuevo === "LISTO" && !SIN_ENLACE.includes(et.k) && !ETAPAS_DRIVE.includes(et.k) && !enlace && !/local:|workspace\//i.test(nota)) {
+    // Narración, video, montaje y video final son archivos locales (sin Vercel Blob):
+    // se marca Listo con la ruta local en la nota, por ejemplo «local: delivery/ep1.mp4».
+    throw new Error("Para marcar «Listo» indica la ruta local del archivo en la nota, por ejemplo «local: delivery/ep1.mp4».");
   }
   if (nuevo === "RECHAZADO" && nota.length < 5) throw new Error("Para rechazar escribe en la nota qué hay que corregir.");
   const previa = etapas.slice(0, etapas.indexOf(et)).find((e) => estadoEtapa(p, e.k).s !== "LISTO");
@@ -83,37 +86,18 @@ export async function registrarAvance(u: User, x: Entrada, origen: "WEB" | "API"
       liberada = ` Ya está en todas sus redes: se liberó su horario del ${cuandoTexto(hora, zonaDe(esp ?? {}))}.`;
     }
   }
-  // Guion de Video 3D aprobado: la voz se pide a ElevenLabs enseguida, en segundo plano (no hace esperar al socio).
-  let voz = "";
-  if (et.k === "guion" && nuevo === "LISTO" && p.tipo === "VIDEO_3D") {
-    programarVoz(p.id);
-    voz = " La voz de ElevenLabs se está generando.";
-  }
   const avisos = opc.avisar === false ? 0 : await notificar(despues, ev.id);
   const sig = nuevo === "LISTO" && !pub ? etapas[etapas.indexOf(et) + 1] : undefined;
   const users = await db.user.findMany();
   const base = pub
     ? `Publicado en ${redN(x.red!)}: ${Object.keys(publicadas(despues)).length} de ${redesDe(p).length} redes.${liberada}`
-    : `Registrado: ${et.n} → ${ESTADO_N[nuevo]}.${sig ? ` Sigue ${sig.n}: ${nombreGrupo(sig.grupo, users)}.` : ""}${publica}${voz}`;
+    : `Registrado: ${et.n} → ${ESTADO_N[nuevo]}.${sig ? ` Sigue ${sig.n}: ${nombreGrupo(sig.grupo, users)}.` : ""}${publica}`;
   return { mensaje: `${base} WhatsApp a ${avisos} socio${avisos === 1 ? "" : "s"}.`, eventoId: ev.id };
-}
-
-/** Pide la voz después de responder (`after`); fuera de una petición (scripts, pruebas) la lanza sin esperar. */
-function programarVoz(piezaId: number) {
-  const tarea = () =>
-    import("./voz")
-      .then((m) => m.producirVoz(piezaId))
-      .catch((e) => console.error(`Voz automática de la pieza ${piezaId}:`, (e as Error).message));
-  try {
-    after(tarea);
-  } catch {
-    void tarea();
-  }
 }
 
 /**
  * Publicación hecha por la app (Instagram, Facebook, YouTube) o aviso de que una red se sube a mano (TikTok).
- * Queda en la bitácora a nombre de Claude (origen API) y avisa por WhatsApp como cualquier avance.
+ * Queda en la bitácora a nombre de Muse (origen API) y avisa por WhatsApp como cualquier avance.
  */
 export async function registrarPublicacionAuto(piezaId: number, red: Red, x: { enlace?: string; nota: string; manual?: boolean; publicadoEn?: Date }) {
   const bot = await botUser();
@@ -198,8 +182,8 @@ export async function notificar(p: PiezaE, eventoId: number, lote?: { linea: str
       : sig ? `\nSigue: ${sig.n} (${leToca ? "te toca a ti" : nombreGrupo(sig.grupo, users)})${tzEsp ? `\n${notaPublica(p.publicarEn!, tzEsp)}` : ""}`
       : revision ? `\nAprueba o rechaza aquí: ${app}/aprobar` : "";
     const texto = lote
-      ? `*Bitácora Reels 3D*\n${lote.linea}\nPor ${ev.usuario.name} · ${fmt(ev.createdAt, s.zonaHoraria)}\nRevísalas aquí: ${app}${lote.ruta}`
-      : `*Bitácora Reels 3D*\n${p.titulo} · ${TIPO_N[p.tipo]}\n${linea}\nPor ${ev.usuario.name} · ${fmt(ev.createdAt, s.zonaHoraria)}${extra}\nVer ficha: ${app}/pieza/${p.id}`;
+      ? `*Crónicas del Tiempo · Bitácora*\n${lote.linea}\nPor ${ev.usuario.name} · ${fmt(ev.createdAt, s.zonaHoraria)}\nRevísalas aquí: ${app}${lote.ruta}`
+      : `*Crónicas del Tiempo · Bitácora*\n${p.titulo} · ${TIPO_N[p.tipo]}\n${linea}\nPor ${ev.usuario.name} · ${fmt(ev.createdAt, s.zonaHoraria)}${extra}\nVer ficha: ${app}/pieza/${p.id}`;
     const r = await enviarWhatsApp(s.telefono, texto);
     await db.notificacion.create({ data: { eventoId, usuarioId: s.id, texto, enviado: r.ok, error: r.error ?? null, waId: r.waId ?? null } });
     n++;

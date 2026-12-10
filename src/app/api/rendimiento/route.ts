@@ -3,7 +3,7 @@ import { db } from "@/lib/db";
 import { rendimientoDe } from "@/lib/rendimiento-datos";
 
 /**
- * Rendimiento por horario de cada espacio activo, para el resumen semanal de Claude: la tabla, el aviso
+ * Rendimiento por horario de cada espacio activo, para el resumen semanal de Muse: la tabla, el aviso
  * («El horario 12:30 rinde 40 % menos. ¿Probar 13:30?») y la prueba en curso. Solo lectura: el cambio de
  * horario lo confirma un socio en la pantalla «Rendimiento».
  */

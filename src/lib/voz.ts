@@ -1,11 +1,15 @@
 import { put } from "@vercel/blob";
-import type { Prisma } from "@prisma/client";
+import type { Prisma, TipoPieza } from "@prisma/client";
 import { db } from "./db";
 import { generarVoz } from "./elevenlabs";
 import { estadoEtapa } from "./estado";
+import { ETAPAS } from "./etapas";
 import { registrarAvance } from "./registrar";
 import { archivosGuion, esUrlBlob, VOZ_VENCE_MS } from "./render-cola";
 import { botUser } from "./socios";
+
+/** Solo los tipos con etapa «voz» (legado Reels 3D) usan la voz automática de ElevenLabs. */
+const tieneVoz = (tipo: TipoPieza) => ETAPAS[tipo]?.some((e) => e.k === "voz") ?? false;
 
 const cargar = (id: number) =>
   db.pieza.findUnique({ where: { id }, include: { eventos: { include: { usuario: true }, orderBy: { createdAt: "asc" } }, espacio: true } });
@@ -13,14 +17,16 @@ const cargar = (id: number) =>
 const datosRender = (r: Prisma.JsonValue | null) => (r && typeof r === "object" && !Array.isArray(r) ? (r as Record<string, unknown>) : {});
 
 /**
- * Genera la voz de un Video 3D con el guion aprobado: llama a ElevenLabs, guarda MP3 y alineación en Blob
- * y registra «Voz» Lista. La nota lleva la alineación y el guion, para que el trabajador de render los encuentre.
- * `texto` viene de Claude (POST /api/voz) o, si falta, del texto_elevenlabs.txt del guion aprobado.
+ * Genera la voz de una pieza con etapa «voz» (legado Reels 3D) con el guion aprobado: llama a ElevenLabs,
+ * guarda MP3 y alineación en Blob y registra «Voz» Lista. La nota lleva la alineación y el guion,
+ * para que el trabajador de render los encuentre.
+ * `texto` viene de Muse (POST /api/voz) o, si falta, del texto_elevenlabs.txt del guion aprobado.
+ * En Crónicas no se usa: la narración la genera Muse en la etapa «Narración» (ver skill Crónicas + Bitácora).
  */
 export async function producirVoz(piezaId: number, opc: { texto?: string; origen?: "API" | "WEB"; ip?: string } = {}) {
   const p = await cargar(piezaId);
   if (!p) throw new Error("La pieza no existe.");
-  if (p.tipo !== "VIDEO_3D") throw new Error("La voz automática es para videos 3D.");
+  if (!tieneVoz(p.tipo)) throw new Error("La voz automática (ElevenLabs) es del flujo antiguo de Reels 3D; en Crónicas la narración la genera Muse en la etapa «Narración».");
   if (estadoEtapa(p, "guion").s !== "LISTO") throw new Error("El guion todavía no está aprobado por un socio.");
   if (estadoEtapa(p, "voz").s === "LISTO" && !opc.texto) throw new Error("La voz ya está lista.");
 
@@ -71,17 +77,18 @@ export async function producirVoz(piezaId: number, opc: { texto?: string; origen
 export const sinCredito = (msg: string) => /\b(401|402|429)\b|quota|credit|limit/i.test(msg);
 
 /**
- * Voces pendientes: todos los Video 3D con el guion aprobado y sin voz, por fecha de publicación.
+ * Voces pendientes: piezas con etapa «voz» (legado Reels 3D) con el guion aprobado y sin voz, por fecha de publicación.
  * La llaman el trabajador de render y la tarea diaria; también recupera las que fallaron al aprobar.
  * Se detiene al primer error de crédito de ElevenLabs.
+ * En Crónicas ningún tipo tiene etapa «voz»: la cola queda vacía.
  */
 export async function vocesPendientes(max = 3) {
   const piezas = await db.pieza.findMany({
-    where: { tipo: "VIDEO_3D" },
+    where: { tipo: { in: ["EPISODIO_LARGO", "SHORT_YT", "IMAGEN", "CARRUSEL"] } },
     include: { eventos: { orderBy: { createdAt: "asc" } } },
     orderBy: { fechaPublicacion: "asc" },
   });
-  const cola = piezas.filter((p) => estadoEtapa(p, "guion").s === "LISTO" && estadoEtapa(p, "voz").s !== "LISTO" && archivosGuion(p).texto);
+  const cola = piezas.filter((p) => tieneVoz(p.tipo) && estadoEtapa(p, "guion").s === "LISTO" && estadoEtapa(p, "voz").s !== "LISTO" && archivosGuion(p).texto);
   const hechas: { id: number; duracion: number }[] = [], errores: { id: number; error: string }[] = [];
   let corte = "";
   for (const p of cola.slice(0, max)) {

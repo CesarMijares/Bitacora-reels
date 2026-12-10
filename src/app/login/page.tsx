@@ -2,7 +2,7 @@ import { signIn } from "@/auth";
 import { Marca } from "@/components/Marca";
 import { EscenaLogin } from "@/components/EscenaLogin";
 
-export const metadata = { title: "Iniciar sesión · Bitácora" };
+export const metadata = { title: "Iniciar sesión · Crónicas del Tiempo · Bitácora" };
 
 // Títulos de ejemplo para la escena (la página es pública: no lee la base de datos)
 const TITULOS = [
@@ -24,7 +24,7 @@ export default async function Login({ searchParams }: { searchParams: Promise<{ 
         <section className="login-tesis">
           <span className="login-eti"><i />Producción en marcha</span>
           <h1>Tu contenido, <em>en órbita</em> todos los días.</h1>
-          <p>La IA escribe el guion, pone la voz y arma el video 3D. Tu equipo aprueba cada etapa y la Bitácora publica cada video a su hora, con registro de todo.</p>
+          <p>Muse escribe el guion, pone la voz y arma el video. James aprueba cada etapa y la Bitácora publica cada video a su hora, con registro de todo.</p>
           <div className="login-etapas" aria-label="Etapas">
             <span><i style={{ background: "#8A93AD" }} />Idea</span>
             <span><i style={{ background: "#4DA3FF" }} />Guion</span>
@@ -36,7 +36,7 @@ export default async function Login({ searchParams }: { searchParams: Promise<{ 
 
         <section className="login-panel" aria-labelledby="acceso">
           <div className="login-cab">
-            <span className="mono-lbl">Espacio de trabajo · Reels 3D</span>
+            <span className="mono-lbl">Espacio de trabajo · Crónicas del Tiempo</span>
             <h2 id="acceso">Inicia sesión</h2>
             <p>Usa la cuenta de Google con la que te invitaron al equipo.</p>
           </div>

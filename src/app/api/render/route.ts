@@ -10,7 +10,7 @@ export const maxDuration = 300;
 
 const piezasVideo = () =>
   db.pieza.findMany({
-    where: { tipo: "VIDEO_3D" },
+    where: { tipo: { in: ["EPISODIO_LARGO", "SHORT_YT"] } },
     include: { eventos: { orderBy: { createdAt: "asc" } }, espacio: { select: { slug: true, musica: true } } },
     orderBy: [{ fechaPublicacion: "asc" }, { id: "asc" }],
   });
@@ -18,8 +18,9 @@ const piezasVideo = () =>
 const datos = (r: Prisma.JsonValue | null) => (r && typeof r === "object" && !Array.isArray(r) ? (r as Record<string, unknown>) : {});
 
 /**
- * Cola del trabajador de render (corre en la laptop de un socio) y de la voz automática.
- * GET → piezas Video 3D que esperan voz o render, con los archivos que necesita el motor.
+ * Cola del trabajador de render (corre en la laptop de un socio) y de la voz automática (legado Reels 3D).
+ * GET → piezas de video que esperan voz o render, con los archivos que necesita el motor.
+ * En Crónicas la cola queda vacía: no hay etapa «voz» ni render en laptop (ver src/lib/render-cola.ts).
  */
 export async function GET(req: Request) {
   if (!(await botDesdeToken(req))) return json({ error: "Token no válido." }, 401);
@@ -50,7 +51,7 @@ const Body = z.discriminatedUnion("accion", [
   z.object({ accion: z.literal("tomar"), piezaId: z.number().int(), equipo: z.string().max(60).default("laptop") }),
   // La suelta: terminó (ya entregó con /api/eventos) o falló (con el error, que se ve en la ficha).
   z.object({ accion: z.literal("soltar"), piezaId: z.number().int(), error: z.string().max(400).optional() }),
-  // Claude sube la escena a medida (scene_body.html) en vez de renderizar; el trabajador la usa en lugar de la plantilla.
+  // Muse sube la escena a medida (scene_body.html) en vez de renderizar; el trabajador la usa en lugar de la plantilla.
   z.object({ accion: z.literal("escena"), piezaId: z.number().int(), url: z.string().url() }),
 ]);
 

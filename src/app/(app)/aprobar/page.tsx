@@ -91,7 +91,7 @@ export default async function PorAprobar({ searchParams }: { searchParams: Promi
                   <span className="mono-lbl">Entregable</span>
                   {sel.envio.nota && <blockquote className="detalle-nota">{sel.envio.nota}</blockquote>}
                   {esDeLaminas(sel.p.tipo) && <EntregableLaminas etapa={sel.et.k} nota={sel.envio.nota} tipo={sel.p.tipo} />}
-                  {esDeLaminas(sel.p.tipo) && sel.et.k === "arte" ? null : sel.enlace
+                  {esDeLaminas(sel.p.tipo) && sel.et.k === "diseno" ? null : sel.enlace
                     ? (esGuionJson(sel.enlace) ? <GuionPrevia url={sel.enlace} /> : <Entregable url={sel.enlace} />)
                     : <p className="hint">{sel.et.k === "idea" ? "Las ideas se aprueban por su título y su nota." : "Todavía no tiene enlace: agrégalo al aprobar."}</p>}
                 </div>

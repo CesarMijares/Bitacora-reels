@@ -1,5 +1,6 @@
-// Bitácora Reels 3D · modelo de datos — VERSIÓN POSTGRES (Vercel)
+// Crónicas del Tiempo · Bitácora — modelo de datos — VERSIÓN POSTGRES (Vercel)
 // 2026-12-10: Aiven MySQL en powered off, sin upgrade. Base migrada a Prisma Postgres en Vercel.
+// Reestructuración Crónicas 2026-12-10: tipos EPISODIO_LARGO / SHORT_YT (antes VIDEO_3D / VIDEO_ATOM), bot Muse.
 // La tabla Evento es la bitácora: solo admite altas (ver la migración: triggers que bloquean UPDATE y DELETE).
 
 generator client {
@@ -17,8 +18,8 @@ enum Rol {
 }
 
 enum TipoPieza {
-  VIDEO_3D
-  VIDEO_ATOM
+  EPISODIO_LARGO
+  SHORT_YT
   IMAGEN
   CARRUSEL
 }

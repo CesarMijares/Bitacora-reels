@@ -5,7 +5,7 @@ import { ESTADO_N, ETAPAS, TIPO_N } from "@/lib/etapas";
 import { actual, estadoEtapa, redesDe } from "@/lib/estado";
 
 /**
- * Ficha completa de una pieza para Claude: etapas, bitácora con notas y enlaces (por ejemplo, el motivo de un
+ * Ficha completa de una pieza para Muse: etapas, bitácora con notas y enlaces (por ejemplo, el motivo de un
  * rechazo o los archivos del guion aprobado) y el último enlace de cada etapa.
  */
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -20,7 +20,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     espacio: { id: e.id, slug: e.slug, nombre: e.nombre, nicho: e.nicho, publico: e.publico, promesa: e.promesa, idioma: e.idioma, tono: e.tono,
       estilo: e.estilo, musica: e.musica, formatos: e.formatos, fuentes: e.fuentes, hashtags: e.hashtags, vozPropia: !!e.voz },
     formato: p.formato, duracionSeg: p.duracionSeg, laminas: p.laminas, serie: p.serie, parte: p.parte, carpetaDrive: p.carpetaDrive, redes: redesDe(p),
-    // Escena 3D a medida (si Claude la subió); sin ella el trabajador de render usa la plantilla.
+    // Escena 3D a medida (si Muse la subió); sin ella el trabajador de render usa la plantilla.
     escena: p.escena, escenaEn: p.escenaEn?.toISOString() ?? null,
     etapaActual: cur ? { clave: cur.et.k, nombre: cur.et.n, estado: cur.s, estadoNombre: ESTADO_N[cur.s] } : null,
     etapas: ETAPAS[p.tipo].map((e) => {
@@ -44,7 +44,7 @@ const Textos = z.object({
   }),
 });
 
-/** Claude guarda los textos de publicación de cada red (de la skill publicar-reel). Los socios los pueden editar en la ficha. */
+/** Muse guarda los textos de publicación de cada red (de la skill publicar-reel). Los socios los pueden editar en la ficha. */
 export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const bot = await botDesdeToken(req);
   if (!bot) return json({ error: "Token no válido." }, 401);

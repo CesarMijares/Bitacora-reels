@@ -12,19 +12,19 @@ import { actual, estadoEtapa, publicadas, type PiezaMin } from "./estado";
 /** Columnas del flujo: agrupan las etapas equivalentes de cada tipo de pieza. */
 export const COLUMNAS = [
   { n: "Idea", k: ["idea"] },
-  { n: "Guion", k: ["guion", "texto", "atom"] },
-  { n: "Voz · Diseño", k: ["voz", "diseno"] },
-  { n: "Video final · Revisión", k: ["video", "revision", "arte"] },
+  { n: "Guion", k: ["guion", "texto"] },
+  { n: "Narración · Diseño", k: ["narracion", "diseno"] },
+  { n: "Video final · Revisión", k: ["video", "montaje", "final", "revision"] },
   { n: "Publicación", k: ["publica"] },
 ];
 export type Columna = (typeof COLUMNAS)[number];
 
-/** Etapa de un tipo de pieza que cae en una columna (un Video ATOM no tiene ninguna en «Voz · Diseño»). */
+/** Etapa de un tipo de pieza que cae en una columna. */
 export const etapaEnColumna = (tipo: PiezaMin["tipo"], col: Columna): EtapaDef | undefined =>
   ETAPAS[tipo].find((e) => col.k.includes(e.k));
 
-/** Etapas que no pasan por la aprobación de un socio: la voz la genera la API y queda Lista sola. */
-const SIN_APROBACION = ["voz"];
+/** Etapas que no pasan por la aprobación de James: en Crónicas, ninguna. Muse deja todo En revisión. */
+const SIN_APROBACION: string[] = [];
 
 /** Lo que el tablero sabe de la publicación automática de cada red (tabla PublicacionRed). */
 export type PiezaFlujo = PiezaMin & { publicaciones?: { red: Red; estado: string }[] };
@@ -48,13 +48,13 @@ export type OpcionesMovimiento = {
 };
 
 // Género y número del nombre de cada etapa, para que los motivos se lean bien.
-const FEMENINAS = ["idea", "voz", "revision", "publica"];
+const FEMENINAS = ["idea", "narracion", "revision", "publica"];
 const PLURALES = ["Textos"];
 const fem = (et: EtapaDef) => FEMENINAS.includes(et.k);
 const plural = (et: EtapaDef) => PLURALES.includes(et.n);
 /** Terminación: rechazad«o», rechazad«a», rechazad«os». */
 const fin = (et: EtapaDef) => (plural(et) ? "os" : fem(et) ? "a" : "o");
-/** «el guion», «la idea», «el video ATOM», «los textos». */
+/** «el guion», «la idea», «la narración», «los textos». */
 export const conArticulo = (et: EtapaDef) => `${plural(et) ? "los" : fem(et) ? "la" : "el"} ${et.n.charAt(0).toLowerCase()}${et.n.slice(1)}`;
 const mayus = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const enLista = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} y ${xs[xs.length - 1]}`);
@@ -63,7 +63,7 @@ const enLista = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, 
 function motivoSinTerminar(et: EtapaDef, s: Estado): string {
   if (SIN_APROBACION.includes(et.k)) return `${mayus(conArticulo(et))} todavía no está generada`;
   if (s === "RECHAZADO") return `${mayus(conArticulo(et))} ${plural(et) ? "fueron" : "fue"} rechazad${fin(et)}: hay que corregirl${fin(et)}`;
-  if (s === "EN_CURSO") return et.grupo === "BOT" ? `Claude está trabajando en ${conArticulo(et)}` : `Todavía se está trabajando en ${conArticulo(et)}`;
+  if (s === "EN_CURSO") return et.grupo === "BOT" ? `Muse está trabajando en ${conArticulo(et)}` : `Todavía se está trabajando en ${conArticulo(et)}`;
   return `Falta entregar ${conArticulo(et)}`;
 }
 
@@ -80,7 +80,7 @@ export function evaluarMovimiento(p: PiezaFlujo, etapaDestino: string, opc: Opci
   if (!cur) return bloqueado(`Ya está publicada en ${enLista(redesPublicadas) || "todas sus redes"}`);
   const iA = etapas.indexOf(cur.et);
 
-  // El socio la arrastró desde una columna donde ya no está: otro socio (o Claude) la cambió mientras tanto.
+  // El socio la arrastró desde una columna donde ya no está: otro socio (o Muse) la cambió mientras tanto.
   if (opc.desde && opc.desde !== cur.et.k) {
     const iV = etapas.findIndex((e) => e.k === opc.desde);
     // Único caso válido: la etapa que veía ya quedó Lista y la soltó en la siguiente. La pieza ya avanzó.

@@ -1,3 +1,5 @@
+import type { TipoPieza } from "@prisma/client";
+import { ETAPAS } from "./etapas";
 import { estadoEtapa, type PiezaMin } from "./estado";
 
 /**
@@ -37,18 +39,19 @@ export function archivosVoz(p: P): { audio?: string; alineacion?: string } {
 export type QueFalta = "voz" | "render" | "nada";
 
 /**
- * Qué le toca a una pieza Video 3D:
+ * Qué le toca a una pieza con etapa «voz» (legado Reels 3D: voz de ElevenLabs + render en la laptop):
  * - «voz»: guion aprobado y la voz todavía no está Lista.
  * - «render»: voz Lista y el video final Pendiente (o Rechazado con una escena nueva subida después del rechazo).
  * - «nada»: todo lo demás (video En revisión, tomado por un editor, guion sin aprobar…).
+ * En Crónicas ningún tipo tiene etapa «voz» (la narración la genera Muse), así que siempre devuelve «nada».
  */
 export function queFalta(p: P, escenaEn?: Date | null): QueFalta {
-  if (p.tipo !== "VIDEO_3D") return "nada";
+  if (!ETAPAS[p.tipo as TipoPieza]?.some((e) => e.k === "voz")) return "nada";
   if (estadoEtapa(p, "guion").s !== "LISTO") return "nada";
   if (estadoEtapa(p, "voz").s !== "LISTO") return "voz";
   const v = estadoEtapa(p, "video");
   if (v.s === "PENDIENTE") return "render";
-  // Un rechazo pide corregir: el trabajador solo lo vuelve a renderizar si Claude subió una escena después.
+  // Un rechazo pide corregir: el trabajador solo lo vuelve a renderizar si Muse subió una escena después.
   if (v.s === "RECHAZADO" && escenaEn && v.last && +escenaEn > +v.last.createdAt) return "render";
   return "nada";
 }

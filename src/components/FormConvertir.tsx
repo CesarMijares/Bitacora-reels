@@ -33,7 +33,7 @@ export function FormConvertir({ id, adaptaciones, espacios, inicial }: { id: num
       )}
       {res?.error && <p className="err" role="alert">{res.error}</p>}
       <button className="btn" type="submit" disabled={pending || !a}>{pending ? "Creando…" : "Crear pieza con la idea aprobada"}</button>
-      <p className="hint">Entra al calendario del espacio en el primer día libre. Claude escribe el guion en su próxima ronda y te llega a «Por aprobar».</p>
+      <p className="hint">Entra al calendario del espacio en el primer día libre. Muse escribe el guion en su próxima ronda y te llega a «Por aprobar».</p>
     </form>
   );
 }

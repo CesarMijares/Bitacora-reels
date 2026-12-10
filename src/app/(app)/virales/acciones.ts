@@ -56,7 +56,7 @@ async function diaLibre(espacioId: number) {
 
 /**
  * Convierte el viral en una pieza Video 3D del espacio elegido, con la idea ya aprobada por quien la crea
- * (la adaptación va en la nota). Claude escribe el guion en su próxima ronda de producción.
+ * (la adaptación va en la nota). Muse escribe el guion en su próxima ronda de producción.
  */
 export async function accionPiezaDesdeViral(_: Res, f: FormData): Promise<Res> {
   const u = await socioActual();
@@ -82,7 +82,7 @@ export async function accionPiezaDesdeViral(_: Res, f: FormData): Promise<Res> {
   ].join("\n");
   const p = await db.$transaction(async (tx) => {
     const p = await tx.pieza.create({
-      data: { titulo: ad.titulo.slice(0, 200), tipo: "VIDEO_3D", redes: ["INSTAGRAM", "TIKTOK", "YOUTUBE", "FACEBOOK"], formato,
+      data: { titulo: ad.titulo.slice(0, 200), tipo: "SHORT_YT", redes: ["INSTAGRAM", "TIKTOK", "YOUTUBE", "FACEBOOK"], formato,
         fechaPublicacion: new Date(`${fecha}T00:00:00Z`), duracionSeg: ad.duracionSeg ?? 90, creadoPorId: u.id, espacioId },
     });
     await tx.evento.create({ data: { piezaId: p.id, etapa: "idea", usuarioId: u.id, estadoAnterior: "PENDIENTE", estadoNuevo: "LISTO", nota, origen: "WEB" } });

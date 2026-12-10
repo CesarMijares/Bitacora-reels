@@ -18,7 +18,7 @@ export function GaleriaLaminas({ urls }: { urls: string[] }) {
 
 /** Entregable de una etapa de láminas según su nota: la galería (arte final) o el guion de láminas. null si no aplica. */
 export function EntregableLaminas({ etapa, nota, tipo }: { etapa: string; nota: string | null; tipo: TipoLaminas }) {
-  if (etapa === "arte") {
+  if (etapa === "diseno") {
     const urls = laminasDeNota(nota);
     return urls.length ? <GaleriaLaminas urls={urls} /> : null;
   }

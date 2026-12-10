@@ -19,8 +19,8 @@ const Body = z.union([
 const TIPOS: Record<string, string> = { mp4: "video/mp4", jpg: "image/jpeg", png: "image/png", srt: "text/plain", json: "application/json", md: "text/markdown", txt: "text/plain", html: "text/html" };
 
 /**
- * Da a Claude un permiso de subida de una hora para un archivo de la pieza (video final, portada…).
- * Claude sube el archivo directo a Vercel Blob con ese permiso y luego registra el avance con la URL.
+ * Da a Muse un permiso de subida de una hora para un archivo de la pieza (video final, portada…).
+ * Muse sube el archivo directo a Vercel Blob con ese permiso y luego registra el avance con la URL.
  */
 export async function POST(req: Request) {
   const bot = await botDesdeToken(req);
