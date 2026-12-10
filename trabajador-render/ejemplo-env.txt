@@ -1,4 +1,4 @@
-# Copia este archivo como .env y completa el token (el CLAUDE_API_TOKEN de Vercel). No lo subas a GitHub.
+# Copia este archivo como .env y completa el token (el MUSE_API_TOKEN de Vercel). No lo subas a GitHub.
 BITACORA_URL=https://bitacora-reels-git-mvp-cesars-projects-317f968a.vercel.app
 BITACORA_TOKEN=
 # Nombre de este equipo en la bitácora

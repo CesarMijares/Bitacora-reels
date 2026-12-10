@@ -1,5 +1,6 @@
 /**
  * Carga en la base las piezas de la hoja «Control de producción · Reels 3D» (noviembre 2026).
+ * Legado de Reels 3D: las piezas viejas se cargan como SHORT_YT en el esquema Crónicas.
  * Se puede correr varias veces: si una pieza ya existe (mismo título), la salta.
  * No manda avisos de WhatsApp: los avances iniciales se guardan directo en la bitácora.
  * Uso: npm run db:control
@@ -17,7 +18,7 @@ type Fila = {
   serie?: string; parte?: string; carpetaDrive?: string; otrosTitulos?: string[]; avances?: Avance[];
 };
 
-// Fecha, título, formato y duración tal como están en la hoja. «Línea: Por definir» se carga como Video 3D.
+// Fecha, título, formato y duración tal como están en la hoja. «Línea: Por definir» se carga como Short.
 const FILAS: Fila[] = [
   { fecha: "2026-11-01", titulo: "¿Qué pasaría si cae una bomba atómica en tu ciudad?", formato: "Dato curioso", dur: 90,
     serie: "Bomba nuclear", parte: "1/2", carpetaDrive: DRIVE_BOMBA, otrosTitulos: ["Bomba atómica en tu ciudad"],
@@ -25,7 +26,7 @@ const FILAS: Fila[] = [
       { etapa: "guion", estado: "LISTO", enlace: DRIVE_BOMBA, nota: "Guion aprobado (cargado desde la hoja de control)" },
       { etapa: "video", estado: "EN_CURSO", nota: "Clips de 20 s listos; falta subirlos a la carpeta 2 Video sin voz" },
     ] },
-  { fecha: "2026-11-03", titulo: "Bomba nuclear: lo que le pasa a tu cuerpo", formato: "Dato curioso", dur: 57, tipo: "VIDEO_ATOM",
+  { fecha: "2026-11-03", titulo: "Bomba nuclear: lo que le pasa a tu cuerpo", formato: "Dato curioso", dur: 57, tipo: "SHORT_YT",
     serie: "Bomba nuclear", parte: "2/2" },
   { fecha: "2026-11-04", titulo: "Radiación P2: ¿cuánta recibes en un vuelo?", formato: "Miniserie", dur: 90, serie: "Radiación", parte: "2/2" },
   { fecha: "2026-11-03", titulo: "La química de la colada morada", formato: "Dato curioso", dur: 90 },
@@ -72,7 +73,7 @@ async function main() {
 
     const p = await db.pieza.create({
       data: {
-        titulo: f.titulo, tipo: f.tipo ?? "VIDEO_3D", redes: V4, formato: f.formato,
+        titulo: f.titulo, tipo: f.tipo ?? "SHORT_YT", redes: V4, formato: f.formato,
         fechaPublicacion: new Date(f.fecha + "T00:00:00Z"), duracionSeg: f.dur,
         serie: f.serie, parte: f.parte, carpetaDrive: f.carpetaDrive, creadoPorId: cesar.id,
       },
