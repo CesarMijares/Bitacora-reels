@@ -15,6 +15,18 @@ const PIEZAS: { titulo: string; tipo: TipoPieza; fecha: string; formato: string;
 ];
 
 async function main() {
+  await db.espacio.upsert({
+    where: { id: 1 },
+    update: {},
+    create: {
+      id: 1, slug: "ciencia-3d", nombre: "Ciencia 3D", nicho: "Divulgación científica con animación 3D",
+      publico: "Curiosos de 18 a 34 años", promesa: "Ciencia sorprendente explicada en menos de dos minutos.",
+      idioma: "Español latino", tono: "Curioso", estilo: "cosmos", voz: "", musica: "Asombro",
+      formatos: ["Dato curioso", "Mito", "Escala", "Miniserie"], fuentes: "NASA\nESA\nNational Geographic",
+      hashtags: "#ciencia #datoscuriosos #curiosidades #reels", reelsPorDia: 1, videoLargo: "no",
+      horarios: ["12:30", "18:30", "21:00"],
+    },
+  });
   await sincronizarUsuarios();
   const cesar = await db.user.findFirst({ where: { rol: "SOCIO" }, orderBy: { createdAt: "asc" } });
   if (!cesar) throw new Error("Define la variable SOCIOS antes del seed.");

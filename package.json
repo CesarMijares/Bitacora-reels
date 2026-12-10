@@ -5,7 +5,7 @@
   "description": "Bitácora de producción de Reels 3D: trazabilidad de quién hace qué y cuándo.",
   "scripts": {
     "dev": "next dev",
-    "build": "prisma generate && prisma db push --accept-data-loss && tsx prisma/asignar-horarios.ts && next build",
+    "build": "prisma generate && prisma db push --accept-data-loss && tsx prisma/asegurar-espacio.ts && tsx prisma/asignar-horarios.ts && next build",
     "start": "next start",
     "lint": "next lint",
     "test": "node --experimental-test-module-mocks --import tsx --test src/lib/publicar/*.test.ts src/lib/*.test.ts",
