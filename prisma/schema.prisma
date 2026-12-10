@@ -115,7 +115,7 @@ model Espacio {
   // Redes en pausa (por ejemplo, una cuenta inhabilitada): { INSTAGRAM: { motivo, desde, por } }. No se publica en ellas.
   redesPausadas Json?
   activo      Boolean  @default(true)
-  createdAt   DateTime @default(now()) @db.DateTime(3)
+  createdAt   DateTime @default(now()) @db.Timestamp(3)
 
   piezas  Pieza[]
   virales Viral[]
@@ -135,20 +135,20 @@ model Pieza {
   carpetaDrive     String?   @db.VarChar(500)
   // Textos de publicación por red: { INSTAGRAM, FACEBOOK, TIKTOK: "texto", YOUTUBE: { titulo, descripcion } }
   textos           Json?
-  publicarEn       DateTime? @db.DateTime(3) // día y hora exactos de publicación (UTC)
+  publicarEn       DateTime? @db.Timestamp(3) // día y hora exactos de publicación (UTC)
   // Datos de TikTok confirmados por un socio (ver FichaSchema en src/lib/publicar/tiktok-logica.ts). Sin ellos TikTok no se publica.
   tiktok           Json?
   // Producción automática (voz al aprobar el guion y trabajador de render en la laptop; ver src/lib/render-cola.ts)
   escena           String?   @db.VarChar(500) // scene_body.html a medida que subió Claude; sin ella el trabajador usa la plantilla
-  escenaEn         DateTime? @db.DateTime(3)
-  vozPedida        DateTime? @db.DateTime(3) // candado: evita pedir dos veces la misma voz a ElevenLabs
-  renderTomado     DateTime? @db.DateTime(3) // candado del trabajador de render
+  escenaEn         DateTime? @db.Timestamp(3)
+  vozPedida        DateTime? @db.Timestamp(3) // candado: evita pedir dos veces la misma voz a ElevenLabs
+  renderTomado     DateTime? @db.Timestamp(3) // candado del trabajador de render
   render           Json? // { equipo, error, errorEn, vozError, vozErrorEn }
   espacioId        Int       @default(1)
   espacio          Espacio   @relation(fields: [espacioId], references: [id])
   creadoPorId      String
   creadoPor        User      @relation("PiezaCreador", fields: [creadoPorId], references: [id])
-  createdAt        DateTime  @default(now()) @db.DateTime(3)
+  createdAt        DateTime  @default(now()) @db.Timestamp(3)
 
   eventos        Evento[]
   cambios        CambioPieza[]
@@ -175,8 +175,8 @@ model Evento {
   enlace         String?  @db.VarChar(500)
   origen         Origen   @default(WEB)
   ip             String?  @db.VarChar(64)
-  publicadoEn    DateTime? @db.DateTime(3) // solo publicaciones: cuándo salió en la red (createdAt = cuándo se registró)
-  createdAt      DateTime @default(now()) @db.DateTime(3)
+  publicadoEn    DateTime? @db.Timestamp(3) // solo publicaciones: cuándo salió en la red (createdAt = cuándo se registró)
+  createdAt      DateTime @default(now()) @db.Timestamp(3)
 
   notificaciones Notificacion[]
 
@@ -194,7 +194,7 @@ model CambioPieza {
   campo     String   @db.VarChar(40)
   antes     String?  @db.Text
   despues   String?  @db.Text
-  createdAt DateTime @default(now()) @db.DateTime(3)
+  createdAt DateTime @default(now()) @db.Timestamp(3)
 
   @@index([piezaId, createdAt])
 }
@@ -210,7 +210,7 @@ model Notificacion {
   enviado     Boolean  @default(false)
   error       String?  @db.Text
   waId        String?  @db.VarChar(120) // id del mensaje en WhatsApp (wamid), para cruzarlo con los estados del webhook
-  createdAt   DateTime @default(now()) @db.DateTime(3)
+  createdAt   DateTime @default(now()) @db.Timestamp(3)
 
   @@index([usuarioId, createdAt])
   @@index([waId])
@@ -223,7 +223,7 @@ model EntregaWhatsApp {
   estado    String   @db.VarChar(20)
   destino   String?  @db.VarChar(30)
   error     String?  @db.Text
-  createdAt DateTime @default(now()) @db.DateTime(3)
+  createdAt DateTime @default(now()) @db.Timestamp(3)
 
   @@index([waId])
   @@index([createdAt])
@@ -240,8 +240,8 @@ model PublicacionRed {
   enlace    String?   @db.VarChar(500)
   error     String?   @db.Text
   intentos  Int       @default(1)
-  createdAt DateTime  @default(now()) @db.DateTime(3)
-  updatedAt DateTime  @updatedAt @db.DateTime(3)
+  createdAt DateTime  @default(now()) @db.Timestamp(3)
+  updatedAt DateTime  @updatedAt @db.Timestamp(3)
 
   @@unique([piezaId, red])
 }
@@ -253,7 +253,7 @@ model Metrica {
   pieza       Pieza    @relation(fields: [piezaId], references: [id])
   red         Red
   horario     String   @db.VarChar(5) // horario del espacio en que salió ("18:30", en la zona del espacio)
-  publicadoEn DateTime @db.DateTime(3) // hora real en que salió en la red
+  publicadoEn DateTime @db.Timestamp(3) // hora real en que salió en la red
   corte       Int // 24 o 72: a cuántas horas corresponde la medición
   horas       Float // horas reales desde la publicación hasta la medición
   vistas      Int? // vistas o reproducciones (null: la red no dio el dato)
@@ -262,7 +262,7 @@ model Metrica {
   comentarios Int?
   compartidos Int?
   guardados   Int?
-  createdAt   DateTime @default(now()) @db.DateTime(3)
+  createdAt   DateTime @default(now()) @db.Timestamp(3)
 
   @@unique([piezaId, red, corte])
   @@index([createdAt])
@@ -273,7 +273,7 @@ model Credencial {
   clave       String   @id @db.VarChar(60)
   valor       String   @db.Text
   detalle     String?  @db.VarChar(200)
-  actualizado DateTime @updatedAt @db.DateTime(3)
+  actualizado DateTime @updatedAt @db.Timestamp(3)
 }
 
 // Videos virales que un socio sube para que Claude los analice y los convierta en una pieza propia.
@@ -296,9 +296,9 @@ model Viral {
   creadoPor     User        @relation("ViralCreador", fields: [creadoPorId], references: [id])
   piezaId       Int?
   pieza         Pieza?      @relation(fields: [piezaId], references: [id], onDelete: SetNull)
-  analizadoEn   DateTime?   @db.DateTime(3)
-  createdAt     DateTime    @default(now()) @db.DateTime(3)
-  updatedAt     DateTime    @updatedAt @db.DateTime(3)
+  analizadoEn   DateTime?   @db.Timestamp(3)
+  createdAt     DateTime    @default(now()) @db.Timestamp(3)
+  updatedAt     DateTime    @updatedAt @db.Timestamp(3)
 
   @@index([estado])
   @@index([espacioId])
