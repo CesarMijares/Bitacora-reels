@@ -19,11 +19,12 @@ export default async function PorAprobar({ searchParams }: { searchParams: Promi
   // Ideas primero; dentro de cada grupo, lo que se publica antes
   const items = [...todos].sort((a, b) => Number(b.et.k === "idea") - Number(a.et.k === "idea") || +a.p.fechaPublicacion - +b.p.fechaPublicacion);
   const ideasAjenas = items.filter((i) => i.et.k === "idea" && i.envio.usuarioId !== u.id).map((i) => i.p.id);
-  const paraMi = items.filter((i) => i.envio.usuarioId !== u.id).length;
+  // Crónicas, 2026-12-10: si James lo crea, él lo aprueba; todo lo en revisión le toca a él.
+  const paraMi = items.length;
 
-  // Seleccionada: la del enlace; si no existe (ya se aprobó), la primera que me toca revisar
+  // Seleccionada: la del enlace; si no existe (ya se aprobó), la primera en cola
   const pedido = items.findIndex((i) => String(i.p.id) === id);
-  const idx = pedido >= 0 ? pedido : Math.max(0, items.findIndex((i) => i.envio.usuarioId !== u.id));
+  const idx = pedido >= 0 ? pedido : 0;
   const sel = items[idx];
 
   return (
@@ -97,9 +98,7 @@ export default async function PorAprobar({ searchParams }: { searchParams: Promi
                 </div>
                 <aside className="panel detalle-decision">
                   <span className="mono-lbl">Tu decisión</span>
-                  {sel.envio.usuarioId === u.id
-                    ? <p className="hint">Lo mandaste tú a revisión: lo aprueba otro socio.</p>
-                    : <FormAprobar key={`${sel.p.id}-${sel.et.k}`} piezaId={sel.p.id} etapa={sel.et.k} etapaN={sel.et.n} pideEnlace={!sel.enlace && !SIN_ENLACE.includes(sel.et.k)} />}
+                  <FormAprobar key={`${sel.p.id}-${sel.et.k}`} piezaId={sel.p.id} etapa={sel.et.k} etapaN={sel.et.n} pideEnlace={!sel.enlace && !SIN_ENLACE.includes(sel.et.k)} />
                 </aside>
               </div>
             </article>

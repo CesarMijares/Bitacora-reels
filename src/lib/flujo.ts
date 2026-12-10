@@ -107,8 +107,9 @@ export function evaluarMovimiento(p: PiezaFlujo, etapaDestino: string, opc: Opci
   if (iD > iA + 1) return bloqueado(`Solo se avanza una etapa a la vez: primero ${etapas[iA + 1].n}`);
   // La etapa actual nunca está Lista (cuando queda Lista, la pieza ya está en la siguiente): se aprueba o no pasa.
   if (cur.s !== "EN_REVISION" || SIN_APROBACION.includes(cur.et.k)) return bloqueado(motivoSinTerminar(cur.et, cur.s));
-  const { last } = estadoEtapa(p, cur.et.k);
-  if (opc.usuarioId && last?.usuarioId === opc.usuarioId) return bloqueado("Tú la mandaste a revisión: la tiene que aprobar otro socio");
+  // Crónicas, 2026-12-10, decisión de James: si él lo crea, él lo aprueba.
+  // La vieja regla que impedía aprobar lo que uno mismo mandó a revisión
+  // se elimina: James es el único aprobador y Leonard/Oswaldo ya no figuran.
   const entregable = [...p.eventos].reverse().find((e) => e.etapa === cur.et.k && e.enlace)?.enlace ?? "";
   if (!SIN_ENLACE.includes(cur.et.k) && !esEntregable(entregable))
     return bloqueado(`Falta el enlace del entregable: aprueba ${conArticulo(cur.et)} desde la ficha`);

@@ -129,9 +129,7 @@ export default async function Ficha({ params }: { params: Promise<{ id: string }
               {rev.envio.nota && <blockquote className="detalle-nota">{rev.envio.nota}</blockquote>}
               {esDeLaminas(p.tipo) && <div style={{ margin: "0 0 12px" }}><EntregableLaminas etapa={rev.et.k} nota={rev.envio.nota} tipo={p.tipo} /></div>}
               {rev.enlace && !(esDeLaminas(p.tipo) && rev.et.k === "diseno") && <div style={{ margin: "0 0 12px" }}>{esGuionJson(rev.enlace) ? <GuionPrevia url={rev.enlace} /> : <Entregable url={rev.enlace} />}</div>}
-              {rev.envio.usuarioId === u.id
-                ? <p className="hint">Lo mandaste tú a revisión: lo aprueba otro socio.</p>
-                : <FormAprobar piezaId={p.id} etapa={rev.et.k} etapaN={rev.et.n} pideEnlace={!rev.enlace && !SIN_ENLACE.includes(rev.et.k)} />}
+              <FormAprobar piezaId={p.id} etapa={rev.et.k} etapaN={rev.et.n} pideEnlace={!rev.enlace && !SIN_ENLACE.includes(rev.et.k)} />
             </div>
           )}
 

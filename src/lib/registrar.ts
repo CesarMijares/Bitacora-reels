@@ -28,7 +28,7 @@ export async function registrarAvance(u: User, x: Entrada, origen: "WEB" | "API"
   const pub = et.k === "publica";
   const nuevo: Estado = pub ? "LISTO" : (x.estado as Estado);
   const nota = (x.nota ?? "").trim();
-  const { s: antes, last } = estadoEtapa(p, et.k);
+  const { s: antes } = estadoEtapa(p, et.k);
   // Al aprobar algo que estaba En revisión se reutiliza el enlace con el que se mandó a revisar.
   const previo = [...p.eventos].reverse().find((e) => e.etapa === et.k && e.enlace)?.enlace ?? "";
   const enlace = (x.enlace ?? "").trim() || (!pub && x.estado === "LISTO" && antes === "EN_REVISION" ? previo : "");
@@ -37,8 +37,11 @@ export async function registrarAvance(u: User, x: Entrada, origen: "WEB" | "API"
   if (!nuevo || nuevo === "PENDIENTE") throw new Error("Elige el nuevo estado.");
   if (u.rol === "BOT" && (nuevo === "RECHAZADO" || (nuevo === "LISTO" && (et.aprueba || et.k === "idea"))))
     throw new Error("Muse no aprueba ni rechaza: deja la etapa «En revisión» y la aprueba James.");
-  if (u.rol === "SOCIO" && nuevo === "LISTO" && antes === "EN_REVISION" && last?.usuarioId === u.id)
-    throw new Error("Tú la mandaste a revisión: la tiene que aprobar otro socio.");
+  // Crónicas, 2026-12-10, decisión de James: si él lo crea, él lo aprueba.
+  // James es el único aprobador y Leonard/Oswaldo ya no figuran en el proceso,
+  // así que la vieja regla de "otro socio debe aprobarlo" lo dejaba bloqueado
+  // para siempre. La regla se elimina: quien mandó una etapa a revisión
+  // puede aprobarla él mismo. Muse (BOT) sigue sin poder aprobar ni rechazar.
   if (!pub && nuevo === antes) throw new Error(`La etapa ya está en «${ESTADO_N[antes]}».`);
   if (pub) {
     if (!x.red || !redesDe(p).includes(x.red)) throw new Error("Elige una de las redes de esta pieza.");

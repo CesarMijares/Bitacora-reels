@@ -98,9 +98,9 @@ describe("evaluarMovimiento · hacia adelante", () => {
     assert.equal(evaluarMovimiento(p, "publica", { desde: "guion" }).tipo, "bloqueado");
   });
 
-  it("quien mandó a revisión no aprueba arrastrando", () => {
+  it("quien mandó a revisión sí aprueba arrastrando (Crónicas: si James lo crea, él lo aprueba)", () => {
     const p = pieza("IMAGEN", [...listas("idea", "texto"), { etapa: "diseno", estadoNuevo: "EN_REVISION", usuarioId: SOCIO_A }]);
-    assert.equal(evaluarMovimiento(p, "revision", { usuarioId: SOCIO_A }).motivo, "Tú la mandaste a revisión: la tiene que aprobar otro socio");
+    assert.equal(evaluarMovimiento(p, "revision", { usuarioId: SOCIO_A }).tipo, "aprobar_y_avanzar");
     assert.equal(evaluarMovimiento(p, "revision", { usuarioId: SOCIO_B }).tipo, "aprobar_y_avanzar");
   });
 
