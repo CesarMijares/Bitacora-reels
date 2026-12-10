@@ -23,23 +23,34 @@ export function sociosCfg(): SocioCfg[] {
 export const esSocioAutorizado = (email?: string | null) =>
   !!email && sociosCfg().some((s) => s.email === email.toLowerCase());
 
-/** Crea o actualiza los socios y el bot. Se llama al iniciar sesión y desde el seed. */
+/**
+ * Crea o actualiza los socios y el bot. Se llama al iniciar sesión y desde el seed.
+ * Crónicas, 2026-12-10: SOCIOS debe tener solo a James. Leonard y Oswaldo salen
+ * del esquema: cualquier socio que ya no esté en SOCIOS queda desactivado (activo=false),
+ * así no ve piezas, no aprueba y no recibe avisos de WhatsApp.
+ */
 export async function sincronizarUsuarios() {
   for (const s of sociosCfg()) {
     await db.user.upsert({
       where: { email: s.email },
-      update: { name: s.nombre, area: s.area, zonaHoraria: s.zona, telefono: s.telefono, rol: "SOCIO" },
+      update: { name: s.nombre, area: s.area, zonaHoraria: s.zona, telefono: s.telefono, rol: "SOCIO", activo: true },
       create: { email: s.email, name: s.nombre, area: s.area, zonaHoraria: s.zona, telefono: s.telefono, rol: "SOCIO" },
     });
   }
+  const emails = sociosCfg().map((s) => s.email);
+  if (emails.length) {
+    await db.user.updateMany({
+      where: { rol: "SOCIO", email: { notIn: emails } },
+      data: { activo: false },
+    });
+  }
   await db.user.upsert({
-    where: { email: "claude@bot.local" },
-    update: {},
-    create: { email: "claude@bot.local", name: "Claude", area: "Guion y diseño por API", zonaHoraria: "UTC", rol: "BOT", avisoModo: "PAUSA" },
+    where: { email: "muse@bot.local" },
+    update: { name: "Muse", area: "Guion, narración y video por API", rol: "BOT" },
+    create: { email: "muse@bot.local", name: "Muse", area: "Guion, narración y video por API", zonaHoraria: "UTC", rol: "BOT", avisoModo: "PAUSA" },
   });
 }
 
 export async function botUser() {
-  return db.user.findUniqueOrThrow({ where: { email: "claude@bot.local" } });
+  return db.user.findUniqueOrThrow({ where: { email: "muse@bot.local" } });
 }
-

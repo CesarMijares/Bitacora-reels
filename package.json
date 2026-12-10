@@ -2,7 +2,7 @@
   "name": "bitacora-reels",
   "version": "0.1.0",
   "private": true,
-  "description": "Bitácora de producción de Reels 3D: trazabilidad de quién hace qué y cuándo.",
+  "description": "Bitácora de producción de Crónicas del Tiempo: trazabilidad de quién hace qué y cuándo.",
   "scripts": {
     "dev": "next dev",
     "build": "prisma generate && next build",

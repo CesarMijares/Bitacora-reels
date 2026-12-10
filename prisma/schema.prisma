@@ -1,4 +1,8 @@
-// Bitácora Reels 3D · modelo de datos
+// Bitácora Crónicas del Tiempo · modelo de datos
+// Antes: Bitácora Reels 3D. Reestructurada 2026-12-10: bot Muse (no Claude),
+// tipos EPISODIO_LARGO / SHORT_YT siguiendo la skill Animated Explainer Video,
+// único socio aprobador: James. WhatsApp solo para James. Sin Vercel Blob:
+// videos en local, guiones en Google Drive.
 // La tabla Evento es la bitácora: solo admite altas (ver la migración: triggers que bloquean UPDATE y DELETE).
 
 generator client {
@@ -16,8 +20,8 @@ enum Rol {
 }
 
 enum TipoPieza {
-  VIDEO_3D
-  VIDEO_ATOM
+  EPISODIO_LARGO
+  SHORT_YT
   IMAGEN
   CARRUSEL
 }

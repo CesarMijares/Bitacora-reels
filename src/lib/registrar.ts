@@ -1,6 +1,6 @@
 import type { Estado, Red, User } from "@prisma/client";
 import { db } from "./db";
-import { BOT_PUEDE, ESTADO_N, ETAPAS, TIPO_N, redN } from "./etapas";
+import { BOT_PUEDE, ESTADO_N, ETAPAS, ETAPAS_DRIVE, TIPO_N, redN } from "./etapas";
 import { estadoEtapa, fmt, miembros, nombreGrupo, publicadas, redesDe, type PiezaE } from "./estado";
 import { enviarWhatsApp } from "./whatsapp";
 
@@ -16,7 +16,7 @@ export async function registrarAvance(u: User, x: Entrada, origen: "WEB" | "API"
   const etapas = ETAPAS[p.tipo];
   const et = etapas.find((e) => e.k === x.etapa);
   if (!et) throw new Error("Esa etapa no corresponde a este tipo de pieza.");
-  if (u.rol === "BOT" && !BOT_PUEDE.includes(et.k)) throw new Error("Claude solo puede registrar guion, video, texto y diseño.");
+  if (u.rol === "BOT" && !BOT_PUEDE.includes(et.k)) throw new Error("Muse solo puede registrar guion, narración, video, montaje, video final, texto y diseño.");
 
   const pub = et.k === "publica";
   const nuevo: Estado = pub ? "LISTO" : (x.estado as Estado);
@@ -29,8 +29,12 @@ export async function registrarAvance(u: User, x: Entrada, origen: "WEB" | "API"
     if (!x.red || !redesDe(p).includes(x.red)) throw new Error("Elige una de las redes de esta pieza.");
     if (publicadas(p)[x.red]) throw new Error(`Ya está registrada la publicación en ${redN(x.red)}.`);
     if (!/^https:\/\//.test(enlace)) throw new Error(`Pega el enlace de la publicación en ${redN(x.red)}.`);
-  } else if (nuevo === "LISTO" && !/^https:\/\/(drive|docs)\.google\.com\//.test(enlace)) {
-    throw new Error("Para marcar «Listo» pega el enlace de Drive donde está el entregable.");
+  } else if (nuevo === "LISTO" && ETAPAS_DRIVE.includes(et.k) && !/^https:\/\/(drive|docs)\.google\.com\//.test(enlace)) {
+    throw new Error("Para marcar «Listo» un guion, pega el enlace de Google Drive donde está el guion.");
+  } else if (nuevo === "LISTO" && !ETAPAS_DRIVE.includes(et.k) && !enlace && !/local:|workspace\//i.test(nota)) {
+    // Video, narración, montaje y video final son archivos locales (sin Vercel Blob):
+    // se marca Listo con la ruta local en la nota, por ejemplo «local: delivery/ep1.mp4».
+    throw new Error("Para marcar «Listo» indica la ruta local del archivo en la nota, por ejemplo «local: delivery/ep1.mp4».");
   }
   if (nuevo === "RECHAZADO" && nota.length < 5) throw new Error("Para rechazar escribe en la nota qué hay que corregir.");
   const previa = etapas.slice(0, etapas.indexOf(et)).find((e) => estadoEtapa(p, e.k).s !== "LISTO");
@@ -76,7 +80,7 @@ async function notificar(p: PiezaE, eventoId: number) {
     const extra = rech && ev.nota ? `\nMotivo: ${ev.nota}`
       : sig ? `\nSigue: ${sig.n} (${leToca ? "te toca a ti" : nombreGrupo(sig.grupo, users)})`
       : revision ? "\nNecesita aprobación de un socio." : "";
-    const texto = `*Bitácora Reels 3D*\n${p.titulo} · ${TIPO_N[p.tipo]}\n${linea}\nPor ${ev.usuario.name} · ${fmt(ev.createdAt, s.zonaHoraria)}${extra}\nVer ficha: ${app}/pieza/${p.id}`;
+    const texto = `*Crónicas del Tiempo · Bitácora*\n${p.titulo} · ${TIPO_N[p.tipo]}\n${linea}\nPor ${ev.usuario.name} · ${fmt(ev.createdAt, s.zonaHoraria)}${extra}\nVer ficha: ${app}/pieza/${p.id}`;
     const r = await enviarWhatsApp(s.telefono, texto);
     await db.notificacion.create({ data: { eventoId, usuarioId: s.id, texto, enviado: r.ok, error: r.error ?? null } });
     n++;

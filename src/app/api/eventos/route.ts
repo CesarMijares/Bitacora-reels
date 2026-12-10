@@ -10,7 +10,7 @@ const Body = z.object({
   nota: z.string().optional(),
 });
 
-/** Claude registra avances de guion, video, texto y diseño. */
+/** Muse registra avances de guion, narración, video, montaje, texto y diseño. */
 export async function POST(req: Request) {
   const bot = await botDesdeToken(req);
   if (!bot) return json({ error: "Token no válido." }, 401);

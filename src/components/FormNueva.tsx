@@ -6,7 +6,7 @@ import { FORMATOS, REDES, TIPO_N, esVideo } from "@/lib/etapas";
 
 export function FormNueva({ etapasTxt }: { etapasTxt: Record<TipoPieza, string> }) {
   const [res, action, pending] = useActionState<Res, FormData>(accionNuevaPieza, null);
-  const [tipo, setTipo] = useState<TipoPieza>("VIDEO_3D");
+  const [tipo, setTipo] = useState<TipoPieza>("EPISODIO_LARGO");
   const video = esVideo(tipo);
   return (
     <form className="panel" action={action} style={{ maxWidth: 760 }}>
@@ -26,7 +26,7 @@ export function FormNueva({ etapasTxt }: { etapasTxt: Record<TipoPieza, string> 
               defaultChecked={["INSTAGRAM", "TIKTOK", "FACEBOOK"].includes(r.k)} />
               <label htmlFor={`nr-${r.k}`}>{r.n}</label></span>); })}
         </div>
-        <span className="hint">YouTube Shorts solo admite video.</span></div>
+        <span className="hint">YouTube solo admite video.</span></div>
       <div className="row2">
         <div className="field"><label htmlFor="n-fecha">Fecha de publicación</label><input id="n-fecha" name="fecha" type="date" /></div>
         <div className="field"><label htmlFor="n-formato">Formato</label>

@@ -61,7 +61,7 @@ export default async function Tablero({ searchParams }: { searchParams: Promise<
         {(["PENDIENTE", "EN_CURSO", "EN_REVISION", "LISTO", "RECHAZADO"] as const).map((s) =>
           <span key={s}><span className={`cell ${cls(s)} ${s === "PENDIENTE" ? "Pendiente" : ""}`} />{ESTADO_N[s]}</span>)}
       </div>
-      <p className="hint" style={{ marginTop: 6 }}>Redes: IG Instagram · TT TikTok · YT YouTube Shorts · FB Facebook · IN LinkedIn. En verde, las redes donde ya salió.</p>
+      <p className="hint" style={{ marginTop: 6 }}>Redes: IG Instagram · TT TikTok · YT YouTube · FB Facebook · IN LinkedIn. En verde, las redes donde ya salió.</p>
     </section>
   );
 }

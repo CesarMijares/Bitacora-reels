@@ -36,7 +36,7 @@ export async function accionRegistrar(_: Res, f: FormData): Promise<Res> {
 
 const NuevaPieza = z.object({
   titulo: z.string().trim().min(5, "Escribe el título de la pieza."),
-  tipo: z.enum(["VIDEO_3D", "VIDEO_ATOM", "IMAGEN", "CARRUSEL"]),
+  tipo: z.enum(["EPISODIO_LARGO", "SHORT_YT", "IMAGEN", "CARRUSEL"]),
   redes: z.array(z.enum(["INSTAGRAM", "TIKTOK", "YOUTUBE", "FACEBOOK", "LINKEDIN"])).min(1, "Elige al menos una red donde se va a publicar."),
   fecha: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Elige la fecha de publicación."),
   formato: z.string().min(1),
@@ -54,7 +54,7 @@ export async function accionNuevaPieza(_: Res, f: FormData): Promise<Res> {
   const d = r.data;
   const tipo = d.tipo as TipoPieza;
   const redes = d.redes.filter((x) => esVideo(tipo) || !REDES.find((y) => y.k === x)?.soloVideo) as Red[];
-  if (!redes.length) return { error: "YouTube Shorts solo admite video: elige otra red." };
+  if (!redes.length) return { error: "YouTube solo admite video: elige otra red." };
   const sp = d.serie?.match(/^(.*?)\s+(\S+)$/);
   const p = await db.pieza.create({
     data: {

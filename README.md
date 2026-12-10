@@ -1,37 +1,44 @@
-# Bitácora Reels 3D
+# Bitácora Crónicas del Tiempo
 
-Trazabilidad de la producción de piezas (videos 3D, videos ATOM, imágenes y carruseles): quién hizo qué, cuándo y con qué evidencia, con avisos por WhatsApp a los socios.
+Trazabilidad de la producción de Crónicas del Tiempo (episodios largos y Shorts): quién hizo qué, cuándo y con qué evidencia, con avisos por WhatsApp solo para James.
+
+Reestructurada 2026-12-10 desde Bitácora Reels 3D. El bot es Muse (no Claude), con token `MUSE_API_TOKEN`. Ya no hay videos 3D ni videos ATOM como tipos principales. Leonard y Oswaldo salen del esquema: único socio aprobador es James.
 
 Stack: Next.js 15 (App Router) · TypeScript · Prisma 6 · MySQL · NextAuth v5 (Google) · Vercel.
 
-## Qué hace el MVP
+## Qué hace
 
 | Pantalla | Para qué |
 | --- | --- |
 | Tablero (`/`) | Todas las piezas con sus etapas, la etapa actual, el responsable, las redes (en verde las ya publicadas) y los atrasos. Filtros por tipo, red y estado. |
-| Nueva pieza (`/nueva`) | Agrega un video 3D, video ATOM, imagen o carrusel, con sus redes, fecha, formato y serie. Avisa si el título se parece a otra pieza. |
-| Registrar avance (`/registrar`) | Cambia el estado de una etapa. Pide enlace de Drive para «Listo», nota para «Rechazado» y no deja saltarse etapas. La publicación se registra red por red, con el enlace de cada una. |
-| Mis pendientes (`/pendientes`) | Lo que le toca a cada socio. Las tareas de edición las ven Oswaldo y Leonard hasta que uno la marca «En curso». Los guiones por aprobar los ven los tres. |
+| Nueva pieza (`/nueva`) | Agrega un episodio largo o un Short, con sus redes, fecha, formato y serie. Avisa si el título se parece a otra pieza. |
+| Registrar avance (`/registrar`) | Cambia el estado de una etapa. Pide enlace de Google Drive para «Listo» en guiones, ruta local en la nota para video/montaje/final, nota para «Rechazado» y no deja saltarse etapas. La publicación se registra red por red, con el enlace de cada una. |
+| Mis pendientes (`/pendientes`) | Lo que le toca a James: guiones y videos por aprobar. |
 | Ficha (`/pieza/[id]`) | Bitácora completa de la pieza y estado de la publicación en cada red. |
-| Avisos WhatsApp (`/avisos`) | Preferencias de cada socio (todos los cambios, solo lo que le toca, pausado) y el historial de mensajes. |
+| Avisos WhatsApp (`/avisos`) | Preferencias de James y el historial de mensajes. |
 | Métricas (`/metricas`) | Horas por etapa, registros por persona, publicaciones por red y piezas por tipo, calculadas desde la bitácora. |
 
 Reglas de la bitácora:
 
 - La tabla `Evento` solo admite altas. La migración crea dos triggers de MySQL que rechazan cualquier UPDATE o DELETE. Corregir un error es registrar otro evento.
 - La fecha y hora las pone MySQL y el autor sale de la sesión de Google (o del token del bot).
-- Los tres socios tienen el mismo acceso. El usuario «Claude» (rol BOT) solo puede registrar guion, video, texto y diseño por API.
+- Solo James aprueba. El usuario «Muse» (rol BOT) solo puede registrar guion, narración, video, montaje, texto y diseño por API. Nunca aprueba: deja sus etapas «En revisión».
 
-Etapas por tipo (en `src/lib/etapas.ts`):
+Etapas por tipo (en `src/lib/etapas.ts`), siguiendo la skill Animated Explainer Video:
 
 | Tipo | Etapas |
 | --- | --- |
-| Video 3D | Guion (Claude) → Video sin voz (Claude) → Voz (editores) → Edición (editores) → Publicación (cualquier socio) |
-| Video ATOM | Video ATOM (dueño de la licencia) → Revisión (editores) → Publicación |
-| Imagen | Texto (Claude) → Diseño (Claude) → Revisión (editores) → Publicación |
-| Carrusel | Guion de láminas (Claude) → Diseño de láminas (Claude) → Revisión (editores) → Publicación |
+| Episodio largo | Idea (James) → Guion (Muse) → Narración (Muse) → Imagen + Video (Muse) → Montaje + Calidad (Muse) → Video final (Muse, lo aprueba James) → Publicación (James, por YouTube Studio) |
+| Short | Idea → Guion corto (Muse) → Narración (Muse) → Video (Muse) → Video final (Muse, lo aprueba James) → Publicación (James, por YouTube Studio) |
+| Imagen | Texto (Muse) → Diseño (Muse) → Revisión (James) → Publicación |
+| Carrusel | Guion de láminas (Muse) → Diseño de láminas (Muse) → Revisión (James) → Publicación |
 
-«Editores» son los socios cuya área contiene «Edición». El dueño de la licencia de ATOM es `ATOM_OWNER_EMAIL` o, si no se define, el socio cuya área contiene «Sistemas».
+## Almacenamiento
+
+- **Sin Vercel Blob.** El plan gratuito de Vercel se agotó.
+- Videos, Shorts, audios y portadas: todo en local (`workspace/cronicas-del-tiempo/delivery/`, `narration/`, `clips/`).
+- Guiones: en Google Drive (nube). El enlace de Drive es el entregable de la etapa Guion.
+- Publicación: largos y Shorts por YouTube Studio desde el archivo local. En Bitácora solo se registra el enlace, quién publicó y la fecha/hora real.
 
 ## Puesta en marcha
 
@@ -52,16 +59,15 @@ Para empezar sirve el plan gratuito de MySQL de Aiven (1 GB de disco, sin tarjet
 
 Copia `.env.example` a `.env` y complétalo. Lo más importante:
 
-- `SOCIOS`: correo:nombre:área:zona:teléfono de cada socio, separados por `;`. Solo esos correos pueden entrar.
+- `SOCIOS`: solo James — correo:nombre:área:zona:teléfono.
 - `AUTH_SECRET`: genera uno con `npx auth secret`.
-- `CLAUDE_API_TOKEN`: un token largo y aleatorio (por ejemplo `openssl rand -hex 32`). Es la llave del bot.
+- `MUSE_API_TOKEN`: un token largo y aleatorio (por ejemplo `openssl rand -hex 32`). Es la llave del bot Muse. Antes se llamaba `CLAUDE_API_TOKEN`.
 
-### 4. Local
+### 4. Migración desde Reels 3D
 
 ```bash
-npm install
-npm run db:migrate   # crea las tablas y los triggers
-npm run db:seed      # socios, bot y las piezas que ya están en producción
+npm run db:migrate   # aplica 20261210000000_cronicas: VIDEO_3D/VIDEO_ATOM -> SHORT_YT, bot Claude -> Muse
+npm run db:seed      # socios, bot y las piezas de Crónicas (Short 13 dic, Ep. 1 y Ep. 2)
 npm run dev
 ```
 
@@ -74,19 +80,17 @@ npm run dev
 
 ## WhatsApp
 
-Los avisos salen por la API de WhatsApp Cloud de Meta. Sin configurar, se guardan en la bitácora y se ven en `/avisos`, pero no se envían.
+Los avisos salen por la API de WhatsApp Cloud de Meta, solo para James. Sin configurar, se guardan en la bitácora y se ven en `/avisos`, pero no se envían.
 
 1. En Meta for Developers crea una app de tipo Business y agrega WhatsApp. Registra el número del equipo.
 2. Crea una plantilla de categoría **Utilidad** llamada `aviso_bitacora`, idioma español, con este cuerpo:
-   `Bitácora Reels 3D: {{1}}`
+   `Bitácora Crónicas: {{1}}`
 3. Cuando Meta la apruebe, carga `WHATSAPP_TOKEN` (token permanente de un usuario del sistema) y `WHATSAPP_PHONE_NUMBER_ID`.
-4. Cada socio pone su número con código de país en `/avisos`.
+4. James pone su número con código de país en `/avisos`.
 
-Meta cobra cada mensaje de plantilla según el país de quien lo recibe. Con unas 30 piezas al mes, 6 cambios por pieza y 3 socios son unos 500 avisos al mes.
+## API para Muse
 
-## API para Claude
-
-Todas las llamadas llevan `Authorization: Bearer CLAUDE_API_TOKEN`. Para que Claude llegue a la API desde la nube, agrega el dominio de la app en claude.ai → Configuración → Capacidades (en la cuenta de cada socio que lo use).
+Todas las llamadas llevan `Authorization: Bearer MUSE_API_TOKEN`.
 
 ```bash
 # Piezas con su etapa actual
@@ -94,12 +98,17 @@ curl -H "Authorization: Bearer $TOKEN" https://TU-DOMINIO/api/piezas
 
 # Agregar una pieza (por ejemplo, desde el calendario del mes)
 curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
-  -d '{"titulo":"Fobos P1: Marte se va a quedar sin una luna","tipo":"VIDEO_3D","redes":["INSTAGRAM","TIKTOK","YOUTUBE","FACEBOOK"],"fechaPublicacion":"2026-11-06","formato":"Miniserie","duracionSeg":60}' \
+  -d '{"titulo":"La Casa del Reloj — La casa que nunca duerme","tipo":"EPISODIO_LARGO","redes":["YOUTUBE"],"fechaPublicacion":"2026-12-20","formato":"Miniserie","duracionSeg":900}' \
   https://TU-DOMINIO/api/piezas
 
-# Registrar un avance de Claude
+# Registrar un avance de Muse (guion en Drive)
 curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
-  -d '{"piezaId":3,"etapa":"guion","estado":"EN_REVISION","enlace":"https://drive.google.com/drive/folders/...","nota":"18 frases, 195 palabras"}' \
+  -d '{"piezaId":2,"etapa":"guion","estado":"EN_REVISION","enlace":"https://drive.google.com/drive/folders/...","nota":"Guion CT-SCR-001, 107 clips"}' \
+  https://TU-DOMINIO/api/eventos
+
+# Registrar un video final (archivo local, ruta en la nota)
+curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"piezaId":2,"etapa":"final","estado":"EN_REVISION","nota":"local: delivery/ep1.mp4"}' \
   https://TU-DOMINIO/api/eventos
 ```
 
@@ -108,7 +117,7 @@ curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/jso
 ```
 prisma/schema.prisma          modelo de datos
 prisma/migrations/            tablas + triggers de la bitácora
-prisma/seed.ts                carga inicial
+prisma/seed.ts                carga inicial (James, Muse, piezas de Crónicas)
 src/lib/etapas.ts             tipos, etapas, redes y quién responde por cada etapa
 src/lib/estado.ts             cálculo del estado de cada pieza a partir de la bitácora
 src/lib/registrar.ts          validación y registro de avances + avisos

@@ -36,15 +36,12 @@ export function actual(p: PiezaE): { et: EtapaDef; s: Estado } | null {
 export function miembros(grupo: Grupo, users: User[]): User[] {
   const socios = users.filter((u) => u.rol === "SOCIO" && u.activo);
   if (grupo === "BOT") return users.filter((u) => u.rol === "BOT");
-  if (grupo === "SOCIOS") return socios;
-  if (grupo === "EDITORES") return socios.filter((u) => /edici/i.test(u.area));
-  const dueño = (process.env.ATOM_OWNER_EMAIL ?? "").toLowerCase();
-  const d = socios.find((u) => u.email?.toLowerCase() === dueño) ?? socios.find((u) => /sistemas/i.test(u.area));
-  return d ? [d] : socios;
+  // SOCIOS: en Crónicas solo James. Leonard y Oswaldo están desactivados.
+  return socios;
 }
 
 export function nombreGrupo(grupo: Grupo, users: User[]): string {
-  if (grupo === "SOCIOS") return "cualquier socio";
+  if (grupo === "SOCIOS") return "James";
   return miembros(grupo, users).map((u) => u.name ?? u.email).join(" o ");
 }
 
@@ -58,7 +55,7 @@ export function tomadoPor(p: PiezaE, et: EtapaDef, users: User[]): User | null {
 export function quien(p: PiezaE, users: User[]): string {
   const cur = actual(p);
   if (!cur) return "—";
-  if (cur.s === "EN_REVISION") return "Aprueba cualquier socio";
+  if (cur.s === "EN_REVISION") return "Aprueba James";
   const t = tomadoPor(p, cur.et, users);
   return t ? (t.name ?? "") : nombreGrupo(cur.et.grupo, users);
 }

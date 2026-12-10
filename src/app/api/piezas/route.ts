@@ -5,7 +5,7 @@ import { ESTADO_N, ETAPAS, TIPO_N, esVideo } from "@/lib/etapas";
 import { actual, estadoEtapa, publicadas, redesDe } from "@/lib/estado";
 import { piezasConEventos } from "@/lib/sesion";
 
-/** Lista de piezas con su estado actual (para que Claude sepa qué sigue). */
+/** Lista de piezas con su estado actual (para que Muse sepa qué sigue). */
 export async function GET(req: Request) {
   if (!(await botDesdeToken(req))) return json({ error: "Token no válido." }, 401);
   const ps = await piezasConEventos();
@@ -22,7 +22,7 @@ export async function GET(req: Request) {
 
 const Nueva = z.object({
   titulo: z.string().min(5),
-  tipo: z.enum(["VIDEO_3D", "VIDEO_ATOM", "IMAGEN", "CARRUSEL"]),
+  tipo: z.enum(["EPISODIO_LARGO", "SHORT_YT", "IMAGEN", "CARRUSEL"]),
   redes: z.array(z.enum(["INSTAGRAM", "TIKTOK", "YOUTUBE", "FACEBOOK", "LINKEDIN"])).min(1),
   fechaPublicacion: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   formato: z.string().default("Dato curioso"),
@@ -33,7 +33,7 @@ const Nueva = z.object({
   carpetaDrive: z.string().url().optional(),
 });
 
-/** Claude agrega piezas (por ejemplo, desde el calendario del mes). */
+/** Muse agrega piezas (por ejemplo, desde el calendario del mes). */
 export async function POST(req: Request) {
   const bot = await botDesdeToken(req);
   if (!bot) return json({ error: "Token no válido." }, 401);
