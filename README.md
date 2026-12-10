@@ -13,6 +13,7 @@ Reestructuración 2026-12-10 (decisión de James): el bot es Muse (antes Claude)
 | Tablero (`/`) | Todas las piezas con sus etapas, la etapa actual, el responsable, las redes (en verde las ya publicadas) y los atrasos. Filtros por tipo, red y estado. |
 | Nueva pieza (`/nueva`) | Agrega un episodio largo, un Short, una imagen o un carrusel, con sus redes, fecha, formato y serie. Avisa si el título se parece a otra pieza. |
 | Por aprobar (`/aprobar`) | Lo único que necesita James: ideas, guiones, narraciones, videos y diseños en «En revisión». Se aprueba o rechaza con un clic (al rechazar, la nota es obligatoria). Las ideas del mes se aprueban todas de una vez. Nadie aprueba lo que él mismo mandó a revisión. |
+| Automatizar YouTube (`/automatizar`) | Tablero del canal Crónicas del Tiempo: espacio, próximos horarios (largo domingo 15:00, documental jueves 16:00, Shorts lunes/miércoles/viernes 17:00 Ecuador), piezas pendientes con su estado de automatización y su checklist de YouTube. La publicación sigue siendo por YouTube Studio. |
 | Registrar avance (`/registrar`) | Cambia el estado de una etapa. Pide enlace de Drive para «Listo», nota para «Rechazado» y no deja saltarse etapas. La publicación se registra red por red, con el enlace, quién publicó y la fecha y hora en que salió (puede ser anterior al registro; las dos quedan guardadas). |
 | Mis pendientes (`/pendientes`) | Lo que le toca a James: guiones, narraciones y videos finales por aprobar, y las etapas que Muse dejó en revisión. |
 | Ficha (`/pieza/[id]`) | Bitácora completa de la pieza, estado de la publicación en cada red y el historial de cambios de sus datos. |
@@ -43,6 +44,33 @@ La etapa «Idea» solo pide aprobación cuando la pieza la propone Muse por API;
 Muse nunca aprueba: deja sus etapas «En revisión» y James las aprueba o rechaza en «Por aprobar» (o en la ficha). Al aprobar se reutiliza el enlace con el que se mandó a revisar.
 
 Para marcar «Listo» un guion hay que pegar su enlace de Google Drive; para narración, video, montaje y video final, la ruta local del archivo en la nota (por ejemplo «local: delivery/ep1.mp4»), porque los videos de Crónicas van en local y no en Vercel Blob.
+
+## Automatización de YouTube (Crónicas del Tiempo)
+
+El canal es **Crónicas del Tiempo | Expedientes Paranormales** (`@crónicas-dtep`). La página
+`/automatizar` es el tablero del canal: muestra el espacio Crónicas del Tiempo, los próximos
+horarios de publicación del calendario CT-CAL-001 (largo domingo 15:00, documental jueves 16:00,
+Shorts lunes, miércoles y viernes 17:00, hora de Ecuador) y las piezas `EPISODIO_LARGO` y
+`SHORT_YT` pendientes, con su etapa actual, su estado de automatización y su checklist de YouTube.
+La lógica vive en `src/lib/youtube-automation.ts` (funciones puras, sin llamadas a la API de
+YouTube): próximos horarios, checklist de publicación (título, descripción, etiquetas, miniatura,
+idioma, no es para niños, programado) y qué pasos faltan por pieza.
+
+Qué automatiza Bitácora hoy:
+- Producción por Muse: guion, narración clip por clip, imagen fija → video, montaje + calidad y video final, con aprobación de James en cada entrega.
+- Planificación: horarios del calendario por tipo de pieza y espacio «Crónicas del Tiempo» propio (id 2), separado del espacio legado «Ciencia 3D» (id 1).
+- Registro y trazabilidad: cada avance queda en la bitácora, y la publicación se registra red por red con enlace, quién publicó y fecha/hora real.
+
+Qué sigue manual:
+- La publicación en YouTube Studio: James sube el video final desde el archivo local y programa la hora; Bitácora no sube nada a YouTube.
+- La aprobación de cada entrega: solo James aprueba; Muse nunca aprueba.
+- La miniatura: se crea en branding y se sube en Studio.
+
+Fase 2 propuesta (pendiente de decisión de James):
+- Publicación por la API de YouTube con OAuth (subir y programar desde Bitácora, con el refresh token cifrado en `Credencial`).
+- Shorts automáticos desde los largos: cortar 3 x 90 s en 9:16 desde la misma narración y crearlos como piezas `SHORT_YT`.
+- Publicación de comunidad (encuestas y posts semanales) desde Bitácora.
+- Métricas 24/72 h en el tablero Automatizar (CTR, retención y espectadores recurrentes a 7 y 28 días).
 
 ## Puesta en marcha
 

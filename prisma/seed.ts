@@ -15,6 +15,27 @@ const PIEZAS: { titulo: string; tipo: TipoPieza; fecha: string; formato: string;
   { titulo: "La Casa del Reloj — El hombre de las fotografías", tipo: "EPISODIO_LARGO", fecha: "2026-12-27", formato: "Miniserie", duracionSeg: 900, serie: "La Casa del Reloj", parte: "2/3" },
 ];
 
+const ESPACIO_CRONICAS = {
+  id: 2,
+  slug: "cronicas-del-tiempo",
+  nombre: "Crónicas del Tiempo",
+  nicho: "Historias paranormales en español",
+  publico: "Hispanohablantes 18-45, interesados en misterio y terror",
+  promesa: "Hay historias que nunca desaparecen",
+  idioma: "Español",
+  tono: "Misterioso y cinematográfico",
+  estilo: "cronicas",
+  voz: "",
+  musica: "",
+  formatos: ["Miniserie", "Episodio largo", "Short", "Expediente"],
+  fuentes: "Expedientes y testimonios verificados; ficción del Universo Crónicas",
+  hashtags: "#CronicasDelTiempo #ExpedientesParanormales #HistoriasParanormales",
+  reelsPorDia: 1,
+  videoLargo: "si",
+  horarios: ["15:00", "16:00", "17:00"],
+  zonaHoraria: "America/Guayaquil",
+};
+
 async function main() {
   await db.espacio.upsert({
     where: { id: 1 },
@@ -28,6 +49,12 @@ async function main() {
       horarios: ["12:30", "18:30", "21:00"],
     },
   });
+  // Espacio del canal (upsert por slug, único): si ya existe no se toca.
+  const cronicas = await db.espacio.upsert({
+    where: { slug: ESPACIO_CRONICAS.slug },
+    update: {},
+    create: ESPACIO_CRONICAS,
+  });
   await sincronizarUsuarios();
   const james = await db.user.findFirst({ where: { rol: "SOCIO" }, orderBy: { createdAt: "asc" } });
   if (!james) throw new Error("Define la variable SOCIOS antes del seed (solo James).");
@@ -36,7 +63,9 @@ async function main() {
     if (existe) continue;
     await db.pieza.create({
       data: { titulo: p.titulo, tipo: p.tipo, redes: YT, formato: p.formato, fechaPublicacion: new Date(p.fecha + "T00:00:00Z"),
-        duracionSeg: p.duracionSeg, serie: p.serie, parte: p.parte, carpetaDrive: p.carpetaDrive, creadoPorId: james.id },
+        duracionSeg: p.duracionSeg, serie: p.serie, parte: p.parte, carpetaDrive: p.carpetaDrive, creadoPorId: james.id,
+        // Las piezas de Crónicas van al espacio del canal si existe; si no, quedan en el espacio por defecto (id 1).
+        espacioId: cronicas?.id ?? 1 },
     });
   }
   console.log("Listo: socios, bot y", PIEZAS.length, "piezas.");
