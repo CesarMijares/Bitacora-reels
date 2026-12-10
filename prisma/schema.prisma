@@ -1,4 +1,5 @@
-// Bitácora Reels 3D · modelo de datos
+// Bitácora Reels 3D · modelo de datos — VERSIÓN POSTGRES (Vercel)
+// 2026-12-10: Aiven MySQL en powered off, sin upgrade. Base migrada a Prisma Postgres en Vercel.
 // La tabla Evento es la bitácora: solo admite altas (ver la migración: triggers que bloquean UPDATE y DELETE).
 
 generator client {
@@ -6,7 +7,7 @@ generator client {
 }
 
 datasource db {
-  provider = "mysql"
+  provider = "postgresql"
   url      = env("DATABASE_URL")
 }
 
